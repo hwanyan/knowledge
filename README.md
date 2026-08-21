@@ -11626,7 +11626,7 @@ mongosh "mongodb://127.0.0.1:27017/admin"
 ```javascript
 use admin
 db.createUser({
-  user: "mongoAdmin",
+  user: "admin",
   pwd: passwordPrompt(), // 会交互式输入密码，避免明文留在历史命令里
   roles: [ { role: "userAdminAnyDatabase", db: "admin" }, "readWriteAnyDatabase" ]
 })
@@ -11635,7 +11635,7 @@ db.createUser({
 之后（不是第一件事，但按顺序会是）：
 
 - 在 mongod.conf 里加上 security.authorization: enabled，重启 mongod
-- 用 mongoAdmin 认证登录，切到 app-account，创建业务用户（数据库会在首次写入/建集合时自动创建，不用单独 create database）：
+- 用 admin 认证登录，切到 app-account，创建业务用户（数据库会在首次写入/建集合时自动创建，不用单独 create database）：
 
 ```javascript
 use appdb
