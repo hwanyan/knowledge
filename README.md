@@ -4719,6 +4719,10 @@ sudo chmod 750 /opt/nucur/staging
 
 Jenkins 构建完后直接 `cp`（不需要 sudo，这个目录归 jenkins 所有）把二进制放进去。
 
+>注：这里有个细节问题。如果仅仅照上述方式配置 chown jenkins:jenkins /opt/nucur/staging，在流水线中构建时依然有可能遇到 “install: failed to access '/opt/nucur/staging/nucur.new': Permission denied” 这个权限问题。原因在于：操作 /opt/nucur/staging/ 目录时，不只在 "最终目标目录权限不够" 时出现，而是只要路径中任何一层父目录缺少执行（穿越）权限，也会报同样的错误。即，执行 ls -l 列出 /opt/nucur/staging 的权限外，还需保证 /opt 和 /opt/nucur 这两层目录也能对 jenkins 用户放通权限，这恰恰是最容易被漏查、也最常见的坑。
+>通常来说，执行 ls -l opt/nucur/ 时会看到 “drwxr-x---   5 user-nucur user-nucur 4096 Aug 25 17:06 /opt/nucur”，这表明 other 没有 x 权限），那么即使 staging 目录本身是 jenkins:jenkins 且权限正常，但 Jenkins 进程作为普通用户，压根走不到 /opt/nucur 里面，报错自然就是 Permission denied。大概率会踩这个坑。因此需要额外执行 “chmod o+x /opt/nucur”。
+
+
 **第 2 步：写一个固定逻辑的 root 部署脚本**
 
 `/usr/local/sbin/deploy-nucur.sh`（不接受任何参数，路径全部硬编码）：
@@ -13113,19 +13117,6 @@ flowchart TD
 | **数据库** | MySQL、PostgreSQL、MongoDB | `DatabaseReader` |
 | **代码仓库** | Git repo、代码文件 | `GitLoader`、`CodeLoader` |
 | **API** | REST、GraphQL | 自定义实现 |
-
-```python
-# Python示例：加载PDF和Markdown文档
-from llama_index.core import SimpleDirectoryReader
-
-# 加载指定目录下的所有文档
-documents = SimpleDirectoryReader(
-    input_dir="./knowledge_base",
-    required_exts=[".pdf", ".md", ".txt"]
-).load_data()
-
-print(f"加载了 {len(documents)} 个文档")
-```
 
 **关键关注点：**
 - 保留文档元数据（标题、作者、创建时间、来源路径等），后续检索和溯源都需要。
