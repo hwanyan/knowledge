@@ -4013,7 +4013,7 @@ chmod +x deploy.sh
 
 ### 一、问题现象
 
-前端项目部署在服务器的子路径下（如 `https://www.mild-juan-lab.com/chunhua/` 或 `/agenteam/`），浏览器打开页面白屏，但开发者工具中看到 `index.html` 返回 200。
+前端项目部署在服务器的子路径下（如 `https://www.mild-juan-lab.com/nucur/` 或 `/agenteam/`），浏览器打开页面白屏，但开发者工具中看到 `index.html` 返回 200。
 
 ### 二、根因：未配置 `base`（或配置未生效）
 
@@ -4024,16 +4024,16 @@ Vite 默认 `base: '/'`，构建产物 `dist/index.html` 里对 JS/CSS 的引用
 <link rel="stylesheet" href="/assets/index-xxx.css">
 ```
 
-而项目实际部署在 `/chunhua/` 下，浏览器会去请求 `https://domain/assets/index-xxx.js`（丢了 `/chunhua/` 前缀），资源 404 → 脚本/CSS 加载失败 → React/Vue 未挂载 → 白屏。
+而项目实际部署在 `/nucur/` 下，浏览器会去请求 `https://domain/assets/index-xxx.js`（丢了 `/nucur/` 前缀），资源 404 → 脚本/CSS 加载失败 → React/Vue 未挂载 → 白屏。
 
 ### 三、解决办法（三步）
 
-**1. 配置 `base` 为部署子路径**
+**1. 配置 `base` 为部署子路径（nginx 做了映射的前提下通常只需要修改这个点）**
 
 ```ts
 // vite.config.ts
 export default defineConfig({
-  base: '/chunhua/',   // 关键：与部署子路径一致
+  base: '/nucur/',   // 关键：与部署子路径一致
   // ...
 })
 ```
@@ -4057,24 +4057,24 @@ npm run build
 
 ```nginx
 # 静态资源：找不到就 404，不要 fallback，避免"假 200"掩盖问题
-location /chunhua/assets/ {
+location /nucur/assets/ {
     alias /path/to/dist/assets/;
     try_files $uri =404;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
 
 # 页面路由：只有页面才 fallback 到 index.html，且要带子路径前缀
-location /chunhua/ {
+location /nucur/ {
     alias /path/to/dist/;
     index index.html;
-    try_files $uri $uri/ /chunhua/index.html;   # 注意 fallback 目标带 /chunhua/ 前缀
+    try_files $uri $uri/ /nucur/index.html;   # 注意 fallback 目标带 /nucur/ 前缀
 }
 ```
 
 React Router 同步设置 basename：
 
 ```tsx
-<BrowserRouter basename="/chunhua">
+<BrowserRouter basename="/nucur">
 ```
 
 ### 四、关键排查技巧：为什么"200"不代表成功
@@ -12598,23 +12598,6 @@ sequenceDiagram
 
 - **传递载体**：在Go中通常通过 `context.WithValue` 注入用户ID、TraceID，业务数据通过结构体（Struct）序列化（JSON/Protobuf）传递。
 - **适用场景**：请求量不大、等待时间短（< 3秒）的实时场景。
-- **代码示例**（Go）：
-
-```go
-// Agent A 调用 Agent B
-func AgentA(ctx context.Context, req *Request) (*Response, error) {
-    // 注入上下文信息
-    ctx = context.WithValue(ctx, "trace_id", uuid.New().String())
-    ctx = context.WithValue(ctx, "user_id", req.UserID)
-
-    // 通过 HTTP 调用 Agent B
-    resp, err := callAgentB(ctx, req.Payload)
-    if err != nil {
-        return nil, fmt.Errorf("AgentB调用失败: %w", err)
-    }
-    return resp, nil
-}
-```
 
 ---
 
@@ -12677,36 +12660,7 @@ flowchart LR
 
 **解法：最大轮次计数器（Max Turns）+ 循环检测图**
 
-```go
-// Go 中防止无限循环的关键代码模式
-func Orchestrate(ctx context.Context, task *Task) error {
-    maxTurns := 5
-    visited := make(map[string]int) // 循环检测
-
-    for turn := 0; turn < maxTurns; turn++ {
-        path := fmt.Sprintf("%s->%s", task.CurrentAgent, task.NextAgent)
-        visited[path]++
-
-        // 熔断：同一路径重复调用超过2次，强制退出
-        if visited[path] > 2 {
-            return fmt.Errorf("检测到循环调用 %s，已熔断", path)
-        }
-
-        result, err := executeStep(ctx, task.CurrentAgent, task.Input)
-        if err != nil {
-            return err
-        }
-
-        if result.IsFinal {
-            return nil
-        }
-        task = result.NextTask
-    }
-    return fmt.Errorf("超过最大轮次 %d，强制退出", maxTurns)
-}
-```
-
-- **核心策略**：
+**核心策略**：
   - 设置 `maxTurns`（如5次），超过后强制退出并汇报给用户。
   - 维护**循环检测图（Cycle Detection Graph）**：记录每次Agent调用路径，相同路径重复2次以上立即熔断。
 
@@ -12747,6 +12701,18 @@ func ModifyUserState(userID string, modifyFn func() error) error {
     return modifyFn()
 }
 ```
+
+>**工作场景里的实际例子**
+>
+>在提单群里拉起一事一群时，提单人会在拉起的群里发言以同步一些问题相关的信息。
+>同时他也可能会拉其他相关的人，如一线的人或者工单当前处理人在群里同步信息。
+>在一事一群内，是通过一个群消息总结 Agent 基于当前群 ID 生成最新摘要的方式得到生成提单问题的。
+>但是多用户不断在群里对话本质上就是在改变群消息总结 Agent 的状态，这需要与后续的建单 Agent 报吃状态一致。
+>
+>解决办法：
+>1. 一事一群内用户推的消息加分布式锁，维持建单 Agent 的数据一致性。
+>2. 群总结 Agent 加状态标签，在指定时间窗口后触发状态变更并通知建单 Agent 执行建单。
+>
 
 ---
 
@@ -12792,7 +12758,7 @@ func ModifyUserState(userID string, modifyFn func() error) error {
 | **Semantic Kernel** | C# / Python / Java | 企业级AI编排，原生集成Azure | ⭐⭐⭐ | 企业内部应用、微软生态 |
 | **Dify** | 可视化平台 | 低代码LLM应用开发 | ⭐ | 非开发者、快速落地 |
 | **Agno** | Python | 轻量高性能多模态Agent | ⭐⭐ | 追求简洁与性能的Agent开发 |
-| **Bee Agent** | Python / TS | IBM开源的生产级Agent | ⭐⭐⭐ | 企业级可观测、安全合规 |
+| **Eino** | Go | 生产级（字节跳动开源，社区活跃） | ⭐⭐⭐ | 对标 LangChain/LlamaIndex，设计贴合 Go 语言习惯，提供强大的图编排能力 |
 
 ---
 
@@ -12822,29 +12788,6 @@ flowchart LR
 | **Memory** | 对话历史管理和持久化 | Agent的记事本 |
 | **Retriever** | 从向量库/文档中检索相关信息 | Agent的搜索引擎 |
 | **Agent Executor** | 决策循环：思考→选择工具→执行→观察 | Agent的大脑+执行循环 |
-
-**代码示例**（Python）：
-
-```python
-from langchain.agents import create_openai_tools_agent, AgentExecutor
-from langchain.tools import tool
-from langchain_openai import ChatOpenAI
-
-# 1. 定义工具
-@tool
-def get_weather(city: str) -> str:
-    """查询指定城市的天气"""
-    return f"{city}今天晴天，25°C"
-
-# 2. 创建Agent
-llm = ChatOpenAI(model="gpt-4o")
-tools = [get_weather]
-agent = create_openai_tools_agent(llm, tools, prompt)
-executor = AgentExecutor(agent=agent, tools=tools)
-
-# 3. 执行
-result = executor.invoke({"input": "北京今天天气怎么样？"})
-```
 
 **优缺点：**
 
@@ -12878,39 +12821,6 @@ flowchart TD
 | **人机协同** | 困难 | 原生支持中断/恢复（interrupt） |
 | **并行执行** | 有限支持 | 原生支持Send API分叉并行 |
 
-**代码示例**（Python）：
-
-```python
-from langgraph.graph import StateGraph, END
-from typing import TypedDict
-
-class AgentState(TypedDict):
-    messages: list
-    next_step: str
-
-def think(state: AgentState) -> AgentState:
-    """LLM思考：决定下一步"""
-    # 调用LLM，判断是需要工具还是直接回答
-    # ...
-    return {"next_step": "act" if need_tool else "end"}
-
-def act(state: AgentState) -> AgentState:
-    """执行工具调用"""
-    # ...
-    return state
-
-# 构建图
-graph = StateGraph(AgentState)
-graph.add_node("think", think)
-graph.add_node("act", act)
-graph.add_edge("think", "act")
-graph.add_conditional_edges("think", route, {"act": "act", "end": END})
-graph.set_entry_point("think")
-
-app = graph.compile()
-result = app.invoke({"messages": [user_message]})
-```
-
 **适合场景：** 多轮ReAct Agent、需要人机交互确认的流程、子Agent并行执行的层级委派。
 
 ---
@@ -12937,21 +12847,6 @@ flowchart LR
 | **Index** | 对Node的索引（向量索引、摘要索引、树索引等） |
 | **QueryEngine** | 封装了"检索+LLM合成"的端到端查询接口 |
 | **Agent** | 在LlamaIndex中，Agent可以自动选择用哪个QueryEngine或Tool |
-
-**代码示例**（Python）：
-
-```python
-from llama_index.core import VectorStoreIndex, SimpleDirectoryReader
-
-# 加载文档并建索引
-documents = SimpleDirectoryReader("./docs").load_data()
-index = VectorStoreIndex.from_documents(documents)
-
-# 查询
-query_engine = index.as_query_engine()
-response = query_engine.query("项目里多Agent怎么协作？")
-print(response)
-```
 
 **与其他框架的关系：** LlamaIndex 可以与 LangChain 互补使用——LangChain负责Agent编排，LlamaIndex负责数据检索。LlamaIndex自身也提供 `ReActAgent` 等Agent实现。
 
@@ -12981,37 +12876,6 @@ flowchart TD
 | **Task** | 需要完成的具体任务，可指定由哪个Agent执行 | "分析过去一周黄金走势" |
 | **Crew** | 将多个Agent组织为团队，定义协作流程 | 研究员→分析师→写手 |
 | **Process** | 协作模式：sequential（串行）或 hierarchical（层级） | 流水线 vs 主管分配 |
-
-**代码示例**（Python）：
-
-```python
-from crewai import Agent, Task, Crew, Process
-
-# 定义角色
-researcher = Agent(
-    role="资深研究员",
-    goal="收集并分析最新信息",
-    backstory="你有十年数据分析经验",
-    tools=[search_tool],
-    llm=llm
-)
-
-writer = Agent(
-    role="技术写手",
-    goal="将研究结果写成清晰易读的报告",
-    backstory="你擅长把复杂信息转化为通俗文章",
-    llm=llm
-)
-
-# 定义任务
-research_task = Task(description="调研2024年AI Agent框架趋势", agent=researcher)
-write_task = Task(description="基于调研结果写一篇综述", agent=writer)
-
-# 组建团队
-crew = Crew(agents=[researcher, writer], tasks=[research_task, write_task], process=Process.sequential)
-
-result = crew.kickoff()
-```
 
 **适合场景：** 内容生产流水线（调研→写作→审核）、市场分析报告、代码审查团队。
 
@@ -13047,32 +12911,6 @@ sequenceDiagram
 | **UserProxyAgent** | 代表用户，能执行代码、提供反馈 |
 | **GroupChat** | 多个Agent在群聊中协作 |
 | **CodeExecutor** | 本地/容器沙箱中安全执行代码 |
-
-**代码示例**（Python）：
-
-```python
-from autogen import AssistantAgent, UserProxyAgent
-
-# 创建编码助手
-assistant = AssistantAgent(
-    name="coder",
-    llm_config={"model": "gpt-4o"},
-    system_message="你是一个Python专家，写出高质量代码"
-)
-
-# 创建用户代理（能执行代码）
-user_proxy = UserProxyAgent(
-    name="user",
-    human_input_mode="TERMINATE",  # 需要人工确认时才终止
-    code_execution_config={"work_dir": "coding"}
-)
-
-# 发起对话
-user_proxy.initiate_chat(
-    assistant,
-    message="用Python写一个分析CSV数据并生成图表的脚本"
-)
-```
 
 **独特优势：** 内置代码执行、Agent间自由多轮对话、适合编码+审查+测试的自动化流水线。
 
@@ -13123,36 +12961,43 @@ Agno 的设计哲学是**极简、高性能、多模态**。相比于 LangChain 
 | **结构化输出** | 内置Pydantic模型支持 |
 | **实时监控** | 内置Agent Session监控 |
 
-**代码示例**（Python）：
-
-```python
-from agno.agent import Agent
-from agno.models.openai import OpenAIChat
-from agno.tools.duckduckgo import DuckDuckGoTools
-
-agent = Agent(
-    model=OpenAIChat(id="gpt-4o"),
-    tools=[DuckDuckGoTools()],
-    description="你是一个有帮助的助手"
-)
-
-agent.print_response("今天的科技新闻有哪些？", stream=True)
-```
-
 ---
 
-#### 8. Bee Agent Framework（IBM）—— 企业级生产Agent
+#### 8. Eino（字节跳动）—— Go 语言的生产级 LLM 应用框架
 
-IBM 开源的 Bee Agent Framework 专注于**企业级可观测性、安全合规与生产部署**。
+Eino 是字节跳动开源、托管于 GitHub `cloudwego/eino`（CloudWeGo 生态）的 Go 语言 LLM 应用开发框架，定位是 Go 生态对标 LangChain / LlamaIndex 的生产级框架。与 Python 系框架不同，Eino 充分利用 Go 泛型实现**编译期类型安全**，并提供强大的**图编排（Graph）**能力，适合用 Go 构建生产级 Agent 系统的团队。
 
 **核心特点：**
 
 | 特点 | 说明 |
 |------|------|
-| **完全可观测** | 内置OpenTelemetry集成，每一步都有Trace |
-| **安全合规** | 代码执行沙箱、内容审核、审计日志 |
-| **模型无关** | 支持OpenAI、WatsonX、Ollama等任意模型 |
-| **可序列化** | Agent状态可完全序列化/反序列化，支持中断恢复 |
+| **Go 原生 + 类型安全** | 基于 Go 泛型，编排错误在编译期即可被发现，而非运行时才暴露 |
+| **图编排（Graph）** | 支持分支、循环、并行、条件跳转，可构建复杂 Agent 工作流 |
+| **组件化（Component）** | 内置 ChatModel、Tool、Retriever、Embedding、Indexer、ChatTemplate、Document Loader 等开箱即用组件 |
+| **流式处理** | 原生支持流式输出（Streaming），适合长文本生成与实时交互 |
+| **可观测性** | 内置 Callback 机制（OnStart / OnEnd / OnError），便于接入日志、监控、Trace |
+| **生产级** | 字节跳动内部大规模落地，社区活跃，迭代稳定 |
+
+**核心抽象：**
+
+| 概念 | 说明 | 类比 |
+|------|------|------|
+| **Component** | 最小功能单元（ChatModel / Tool / Retriever / Embedding 等） | 乐高积木 |
+| **Chain** | 线性编排，组件按 A→B→C 顺序执行 | 流水线 |
+| **Graph** | 图编排，支持分支、循环、并行、条件流转 | 状态机 |
+| **Workflow** | 基于字段映射的多节点编排 | 数据流图 |
+| **Callback** | 组件生命周期钩子，用于日志 / 监控 / Trace | 中间件 |
+
+**与 LangChain 的对比：**
+
+| 维度 | LangChain | Eino |
+|------|-----------|------|
+| 语言 | Python / JS | Go |
+| 类型安全 | 运行时（弱类型） | 编译期（泛型） |
+| 编排能力 | Chain 为主 | Chain + Graph + Workflow |
+| 定位 | 快速原型、生态最丰富 | 生产级、类型安全 |
+
+**适合场景：** Go 技术栈的后端团队、需要类型安全与高并发的 LLM 应用、生产级 Agent 系统（尤其适合把 Agent 能力嵌入已有的 Go 微服务）。
 
 ---
 
@@ -13171,7 +13016,7 @@ flowchart TD
     Q2 -->|编码自动化和调试| AutoGen[选 AutoGen<br/>代码沙箱]
     Q2 -->|企业级/微软生态| SK[选 Semantic Kernel<br/>Azure原生]
     Q2 -->|极致简单+高性能| Agno[选 Agno<br/>轻量快速]
-    Q2 -->|安全合规/可观测| BeeAgent[选 Bee Agent<br/>企业级]
+    Q2 -->|Go技术栈/类型安全| Eino[选 Eino<br/>Go生产级]
 ```
 
 ---
@@ -13185,7 +13030,8 @@ flowchart TD
 | "我要做一个能写代码+自动测试的Agent" | **AutoGen** | 原生代码执行沙箱，适合编码循环 |
 | "我要做一个调研→写作→审核的内容流水线" | **CrewAI** | 角色扮演、团队协作天然匹配 |
 | "我要做RAG知识库问答" | **LlamaIndex** 或 **Dify** | 数据索引能力最强 |
-| "企业内网部署，需要审计和安全合规" | **Bee Agent** 或 **Semantic Kernel** | 企业级可观测性与合规 |
+| "企业内网部署，需要审计和安全合规" | **Semantic Kernel** | 企业级可观测性与合规 |
+| "Go 后端团队，需要类型安全的 Agent" | **Eino** | Go 原生、编译期类型检查、图编排 |
 | "想快速上手，不想陷入框架学习" | **Agno** 或直接用 **OpenAI SDK** | 简洁，最小心智负担 |
 | "复杂Agent系统，需要生态和调试工具" | **LangChain + LangGraph + LangSmith** | 全链路覆盖 |
 
