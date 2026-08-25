@@ -23,21 +23,22 @@
 - [6. SSE流式传输的原理](#6-sse流式传输的原理)
 
 ### 服务器应用部署
-- [1. 在服务器上编译基于 go 实现的后端代码并部署的流程](#1-在服务器上编译基于-go-实现的后端代码并部署的流程)
-- [2. 在服务器上编译基于 vue 实现的前端代码并部署的流程](#2-在服务器上编译基于-vue-实现的前端代码并部署的流程)
-- [3. Jenkins 安装与后端服务部署流水线配置](#3-jenkins-安装与后端服务部署流水线配置)
-- [4. GitHub 的 Webhook 触发 Jenkins 任务](#4-github-的-webhook-触发-jenkins-任务)
-- [5. Jenkins 与 systemd 的应用自启及端口冲突分析](#5-jenkins-与-systemd-的应用自启及端口冲突分析)
-- [6. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离](#6-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离)
-- [7. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践](#7-前端静态站点-jenkins-部署的权限与原子发布最佳实践)
-- [8. Docker 容器技术入门与常用命令及 Demo 脚本](#8-docker-容器技术入门与常用命令及-demo-脚本)
-- [9. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型](#9-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型)
-- [10. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理](#10-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理)
-- [11. Jenkins 访问 Docker Daemon 的权限方案与安全权衡](#11-jenkins-访问-docker-daemon-的权限方案与安全权衡)
-- [12. Jenkins 公网暴露收敛与管理入口安全](#12-jenkins-公网暴露收敛与管理入口安全)
-- [13. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#13-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
-- [14. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#14-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
-- [15. Kubernetes 入门：它因何出现、解决了什么问题](#15-kubernetes-入门它因何出现解决了什么问题)
+- [1. 服务器上编译基于 go 实现的后端代码并部署的流程](#1-服务器上编译基于-go-实现的后端代码并部署的流程)
+- [2. 服务器上编译基于 vue 实现的前端代码并部署的流程](#2-服务器上编译基于-vue-实现的前端代码并部署的流程)
+- [3. 前端项目部署到子路径（/xxx/）下的白屏问题排查与解决](#3-前端项目部署到子路径xxx下的白屏问题排查与解决)
+- [4. Jenkins 安装与后端服务部署流水线配置](#4-jenkins-安装与后端服务部署流水线配置)
+- [5. GitHub 的 Webhook 触发 Jenkins 任务](#5-github-的-webhook-触发-jenkins-任务)
+- [6. Jenkins 与 systemd 的应用自启及端口冲突分析](#6-jenkins-与-systemd-的应用自启及端口冲突分析)
+- [7. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离](#7-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离)
+- [8. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践](#8-前端静态站点-jenkins-部署的权限与原子发布最佳实践)
+- [9. Docker 容器技术入门与常用命令及 Demo 脚本](#9-docker-容器技术入门与常用命令及-demo-脚本)
+- [10. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型](#10-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型)
+- [11. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理](#11-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理)
+- [12. Jenkins 访问 Docker Daemon 的权限方案与安全权衡](#12-jenkins-访问-docker-daemon-的权限方案与安全权衡)
+- [13. Jenkins 公网暴露收敛与管理入口安全](#13-jenkins-公网暴露收敛与管理入口安全)
+- [14. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#14-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
+- [15. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#15-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
+- [16. Kubernetes 入门：它因何出现、解决了什么问题](#16-kubernetes-入门它因何出现解决了什么问题)
 
 ### 服务器运维相关
 - [1. Linux 命令行提示符解析](#1-linux-命令行提示符解析)
@@ -4006,7 +4007,113 @@ chmod +x deploy.sh
 
 
 
-## 3. Jenkins 安装与后端服务部署流水线配置
+<a id="3-前端项目部署到子路径xxx下的白屏问题排查与解决"></a>
+
+## 3. 前端项目部署到子路径（/xxx/）下的白屏问题排查与解决
+
+### 一、问题现象
+
+前端项目部署在服务器的子路径下（如 `https://www.mild-juan-lab.com/chunhua/` 或 `/agenteam/`），浏览器打开页面白屏，但开发者工具中看到 `index.html` 返回 200。
+
+### 二、根因：未配置 `base`（或配置未生效）
+
+Vite 默认 `base: '/'`，构建产物 `dist/index.html` 里对 JS/CSS 的引用是**绝对根路径**：
+
+```html
+<script type="module" src="/assets/index-xxx.js"></script>
+<link rel="stylesheet" href="/assets/index-xxx.css">
+```
+
+而项目实际部署在 `/chunhua/` 下，浏览器会去请求 `https://domain/assets/index-xxx.js`（丢了 `/chunhua/` 前缀），资源 404 → 脚本/CSS 加载失败 → React/Vue 未挂载 → 白屏。
+
+### 三、解决办法（三步）
+
+**1. 配置 `base` 为部署子路径**
+
+```ts
+// vite.config.ts
+export default defineConfig({
+  base: '/chunhua/',   // 关键：与部署子路径一致
+  // ...
+})
+```
+
+**2. 重新构建并完整替换部署产物**
+
+```bash
+npm run build
+```
+
+构建后确认 `dist/index.html` 里资源路径已带前缀：
+
+```html
+<script type="module" src="/chunhua/assets/index-xxx.js"></script>
+<link rel="stylesheet" href="/chunhua/assets/index-xxx.css">
+```
+
+**3. 服务器（Nginx）配合 SPA 路由**
+
+若使用了 React Router 等前端路由，子路径下刷新会 404，需配置 fallback，且**静态资源目录要与 SPA 路由分开**：
+
+```nginx
+# 静态资源：找不到就 404，不要 fallback，避免"假 200"掩盖问题
+location /chunhua/assets/ {
+    alias /path/to/dist/assets/;
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+
+# 页面路由：只有页面才 fallback 到 index.html，且要带子路径前缀
+location /chunhua/ {
+    alias /path/to/dist/;
+    index index.html;
+    try_files $uri $uri/ /chunhua/index.html;   # 注意 fallback 目标带 /chunhua/ 前缀
+}
+```
+
+React Router 同步设置 basename：
+
+```tsx
+<BrowserRouter basename="/chunhua">
+```
+
+### 四、关键排查技巧：为什么"200"不代表成功
+
+`index.html` 返回 200，只能说明 HTML 被正确返回。白屏往往是因为它引用的 JS/CSS 实际请求到的是被 SPA 兜底规则（`try_files ... /index.html`）拦截返回的 HTML 内容，导致浏览器报错：
+
+- `Failed to load module script... MIME type "text/html"`（JS 请求返回了 HTML）
+- `Did not parse stylesheet... non CSS MIME types are not allowed`（CSS 请求返回了 HTML）
+
+排查三步（1 分钟出结论）：
+
+1. **看 Console**：报错文本出现 `Unexpected token '<'` 或 `MIME type "text/html"` → 资源被兜底成 HTML。
+2. **View Source 看真实产物**：地址栏输入 `view-source:https://domain/xxx/`，确认 `<script src="...">` 是否带子路径前缀。带前缀 → 构建正确，问题在服务器路由；不带前缀 → 服务器上跑的是旧构建产物。
+3. **直接访问资源 URL**：把 Network 里那条 js 请求的完整 URL 复制到新标签页打开，看返回的是 JS 代码还是 HTML（`<!doctype html>...`），100% 确认是否被兜底。
+
+### 五、隐藏坑：`vite.config.js` 与 `vite.config.ts` 同时存在
+
+这是白屏"修了又复发"的常见隐藏根因：
+
+- Vite 查找配置文件时，**`.js` 优先级高于 `.ts`**，两者同时存在时 `.ts` 会被完全忽略。
+- 若项目里 `tsconfig.node.json` 把 `vite.config.ts` 声明为 composite 项目但未配置 `outDir`/`noEmit`，执行 `tsc -b` 会在根目录编译产出 `vite.config.js`，若这份 `.js` 被误提交进 git、且内容缺少 `base` 配置，那么只要构建环境从 git 拉代码构建，实际生效的永远是这份缺 `base` 的旧 `.js`，你在 `.ts` 里的修复形同虚设。
+
+修复方式：
+
+1. 从 git 索引和工作区移除 `vite.config.js` / `vite.config.d.ts`；
+2. 在 `tsconfig.node.json` 里配置 `outDir`（如指向 `node_modules/.tsc-cache`），让类型检查产物不再落回项目根目录；
+3. `.gitignore` 增加规则，防止这两个文件再被误提交。
+
+### 六、总结
+
+| 现象 | 根因 | 解决 |
+|------|------|------|
+| 子路径部署白屏，index 200 | 未配置 `base`，资源引用是根路径 `/assets/...` | 设置 `base: '/xxx/'` 并重新构建 |
+| 修了 base 仍白屏 | 服务器 SPA fallback 把资源也兜底成 HTML | 资源目录 `try_files $uri =404`，fallback 目标带前缀 |
+| 修了又复发 | 旧 `vite.config.js` 优先级高于 `.ts` | 移除/忽略 `.js`，配置 `tsconfig.node.json` 的 `outDir` |
+
+---
+
+## 4. Jenkins 安装与后端服务部署流水线配置
 
 ### 问题
 如何在 CentOS 8 服务器上安装 Jenkins，并配置一条后端服务的构建部署流水线，实现"拉代码 → 构建 → 部署 → 重启服务"的自动化？
@@ -4334,7 +4441,7 @@ Secret **不在任务（Job/Pipeline）配置页里**，而是在 Jenkins 全局
 
 
 
-## 4. GitHub 的 Webhook 触发 Jenkins 任务
+## 5. GitHub 的 Webhook 触发 Jenkins 任务
 
 ### 问题
 如何实现"开发人员把代码 push 到 GitHub 后，Jenkins 自动拉取最新代码并触发构建 / 部署任务"？
@@ -4491,7 +4598,7 @@ Jenkins 端校验逻辑（伪代码）：
 
 
 
-## 5. Jenkins 与 systemd 的应用自启及端口冲突分析
+## 6. Jenkins 与 systemd 的应用自启及端口冲突分析
 
 ### 问题
 在切换到 Jenkins 管理应用部署后：① 如何在 Jenkins 里设置服务器开机时自动启动应用？② 如果 Jenkins 设置了自启，那之前配置的 `systemctl enable app` 会不会在启动时产生端口冲突？
@@ -4568,7 +4675,7 @@ nohup /opt/nucur/bin/nucur &
 
 
 
-## 6. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
+## 7. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
 
 ### 问题
 在 Jenkins 自动化部署 nucur 服务时，`/opt/nucur` 各目录属主是 `user-nucur`，而 Jenkins 以 `jenkins` 用户运行，导致 `mv`、`chown` 等操作权限不足。有人会这样配置 sudo 白名单：
@@ -4748,7 +4855,7 @@ jenkins 在整个 `/opt/nucur` 里，标准情况下唯一能写的地方就是 
 
 
 
-## 7. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
+## 8. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
 
 ### 问题
 前端 `nucur-web` 的 Jenkins 部署脚本把打包产物部署到 `/opt/www/nucur`，为了让 CI 能写入，把该目录权限调整为 `drwxr-xr-x jenkins jenkins`。这样做是否标准？有哪些权限隐患？
@@ -4830,7 +4937,7 @@ npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
 
 
 
-## 8. Docker 容器技术入门与常用命令及 Demo 脚本
+## 9. Docker 容器技术入门与常用命令及 Demo 脚本
 
 ### 问题
 Docker 是什么？它解决了什么问题？如何编写一个简单的 Docker 部署脚本？
@@ -5027,7 +5134,7 @@ chmod +x deploy.sh
 
 
 
-## 9. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
+## 10. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
 
 ### 问题
 如何把一个原本"裸机部署"（编译二进制 → mv → systemctl restart）的 Go 后端服务，改造成 Docker 化交付？改造过程中有哪些容易踩的坑？
@@ -5313,7 +5420,7 @@ fi
 
 
 
-## 10. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
+## 11. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
 
 ### 问题
 nucur 服务依赖宿主机的一些本地资源：`/opt/nucur/env/env.config`（环境变量配置，含数据库 DSN、配置开关等）、`/opt/nucur/log/`（生成的日志）、`/opt/nucur/uploads/`（用户上传的资源，通过 nginx 暴露路径访问）、`/opt/nucur/bin/nucur`（可执行二进制）。改用 Docker 后这些资源要如何处理？Docker 的价值是不是就是把应用及所有依赖环境全部打进镜像？
@@ -5401,7 +5508,7 @@ nginx 跑在宿主机上（非容器化），直接配置 `location /uploads/ { 
 
 
 
-## 11. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
+## 12. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
 
 ### 问题
 服务器装好 Docker 后，要打通 GitHub → Jenkins → Docker 链路，是否需要执行 `sudo usermod -aG docker jenkins`？不配置会怎样？有哪些更安全的替代方案？
@@ -5509,7 +5616,7 @@ environment {
 
 
 
-## 12. Jenkins 公网暴露收敛与管理入口安全
+## 13. Jenkins 公网暴露收敛与管理入口安全
 
 ### 问题
 Jenkins 未在 nginx 配置 8086 映射，但在云安全组里对 `0.0.0.0/0` 开放了 8086（为了 GitHub 回调）。这是否等于把 Jenkins 暴露在公网？还能不能做 `usermod -aG docker jenkins`？收敛后是否就无法管理流水线了？
@@ -5608,7 +5715,7 @@ location /github-webhook/ {
 
 
 
-## 13. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
+## 14. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
 
 ### 问题
 如何落地「nginx 接管公网入口、Jenkins 本体完全不直接暴露」的方案？给出可执行的完整步骤。
@@ -5809,7 +5916,7 @@ curl -I https://jenkins.yourdomain.com/
 
 
 
-## 14. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
+## 15. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
 
 ### 问题
 对于个人开发的单服务器应用（如 nucur 这种 Go 项目），用 Docker 是不是显得 "杀鸡焉用牛刀"？其实 github + jenkins 就已足够？
@@ -5883,7 +5990,7 @@ Jenkins 流水线简化为：`go build → scp 到目标路径 → systemctl res
 
 
 
-## 15. Kubernetes 入门：它因何出现、解决了什么问题
+## 16. Kubernetes 入门：它因何出现、解决了什么问题
 
 ### 问题
 详细介绍 Kubernetes（K8s）：它为什么会出现？解决了哪些问题？
@@ -11779,7 +11886,6 @@ mongosh --host localhost --port 27017 -u user -p password --authenticationDataba
 
 # 旧版 mongo shell（MongoDB 5.0 及更早版本使用）
 mongo "mongodb://localhost:27017/mydb"
-```
 
 ### 数据库操作
 
