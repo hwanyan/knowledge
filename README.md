@@ -27,19 +27,20 @@
 - [2. 服务器上编译基于 vue 实现的前端代码并部署的流程](#2-服务器上编译基于-vue-实现的前端代码并部署的流程)
 - [3. 前端项目部署到子路径（/xxx/）下的白屏问题排查与解决](#3-前端项目部署到子路径xxx下的白屏问题排查与解决)
 - [4. 多服务共享域名下的 API 网关路径分发与 proto 路由前缀设计](#4-多服务共享域名下的-api-网关路径分发与-proto-路由前缀设计)
-- [5. Jenkins 安装与后端服务部署流水线配置](#5-jenkins-安装与后端服务部署流水线配置)
-- [6. GitHub 的 Webhook 触发 Jenkins 任务](#6-github-的-webhook-触发-jenkins-任务)
-- [7. Jenkins 与 systemd 的应用自启及端口冲突分析](#7-jenkins-与-systemd-的应用自启及端口冲突分析)
-- [8. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离](#8-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离)
-- [9. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践](#9-前端静态站点-jenkins-部署的权限与原子发布最佳实践)
-- [10. Docker 容器技术入门与常用命令及 Demo 脚本](#10-docker-容器技术入门与常用命令及-demo-脚本)
-- [11. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型](#11-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型)
-- [12. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理](#12-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理)
-- [13. Jenkins 访问 Docker Daemon 的权限方案与安全权衡](#13-jenkins-访问-docker-daemon-的权限方案与安全权衡)
-- [14. Jenkins 公网暴露收敛与管理入口安全](#14-jenkins-公网暴露收敛与管理入口安全)
-- [15. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#15-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
-- [16. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#16-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
-- [17. Kubernetes 入门：它因何出现、解决了什么问题](#17-kubernetes-入门它因何出现解决了什么问题)
+- [5. nginx 多服务配置的模块化拆分：从单文件臃肿到 include 分治](#5-nginx-多服务配置的模块化拆分从单文件臃肿到-include-分治)
+- [6. Jenkins 安装与后端服务部署流水线配置](#6-jenkins-安装与后端服务部署流水线配置)
+- [7. GitHub 的 Webhook 触发 Jenkins 任务](#7-github-的-webhook-触发-jenkins-任务)
+- [8. Jenkins 与 systemd 的应用自启及端口冲突分析](#8-jenkins-与-systemd-的应用自启及端口冲突分析)
+- [9. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离](#9-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离)
+- [10. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践](#10-前端静态站点-jenkins-部署的权限与原子发布最佳实践)
+- [11. Docker 容器技术入门与常用命令及 Demo 脚本](#11-docker-容器技术入门与常用命令及-demo-脚本)
+- [12. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型](#12-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型)
+- [13. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理](#13-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理)
+- [14. Jenkins 访问 Docker Daemon 的权限方案与安全权衡](#14-jenkins-访问-docker-daemon-的权限方案与安全权衡)
+- [15. Jenkins 公网暴露收敛与管理入口安全](#15-jenkins-公网暴露收敛与管理入口安全)
+- [16. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#16-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
+- [17. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#17-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
+- [18. Kubernetes 入门：它因何出现、解决了什么问题](#18-kubernetes-入门它因何出现解决了什么问题)
 
 ### 服务器运维相关
 - [1. Linux 命令行提示符解析](#1-linux-命令行提示符解析)
@@ -4219,7 +4220,306 @@ news.domain.com     → proxy_pass http://127.0.0.1:8089/;
 
 ---
 
-## 5. Jenkins 安装与后端服务部署流水线配置
+<a id="5-nginx-多服务配置的模块化拆分从单文件臃肿到-include-分治"></a>
+
+## 5. nginx 多服务配置的模块化拆分：从单文件臃肿到 include 分治
+
+### 场景描述
+
+单台云服务器上承载了多个前端静态站点与后端服务（mildlab 主站、agently、hwan、chunhua、nucur、agenteam 等前端，以及与之对应的多个后端端口），全部路由规则堆在 `mynginx.conf` 一个文件里，导致文件动辄数百行、混杂了 upstream 定义、HTTP→HTTPS 重定向、SSL 配置、十几个前端 `location` 与后端反代 `location`，既臃肿又难维护。核心诉求是：**如何把这个单文件安全、清晰地拆分成多个可独立维护的模块？**
+
+### 一、原方案存在的问题
+
+在动手拆分前，需要先认清原单文件配置里的几个隐患：
+
+**1. `^~` 修饰符缺少空格（高危）**
+
+原配置中前端静态资源 location 写法不一致：
+
+```nginx
+# 后端 API 反代（正确：^~ 与路径之间有空格）
+location ^~ /api/news/ { ... }
+location ^~ /api/agenteam/ { ... }
+
+# 前端静态资源（错误：^~ 与路径之间没有空格）
+location ^~/agenteam/ { ... }
+location ^~/chunhua/   { ... }
+```
+
+nginx 解析配置按空白符切分 token（词法分析器 `ngx_conf_read_token` 行为），`location ^~/agenteam/` 会被当成**一个整体 token**，nginx 不把它识别为 `^~` 修饰符，而是把 `^~/agenteam/` 整串当作**普通前缀匹配的路径字符串**。真实请求 URI 永远不会以 `^~` 开头，所以这类 location 永远匹配不到，请求会落到 `location /` 兜底返回 mildlab 首页。
+
+> 正确写法应是 `location ^~ /agenteam/`（`^~` 与路径之间必须加空格）。
+
+**2. `ssl_certificate` 系列重复 + TLS 协议未统一**
+
+- `ssl_certificate` / `ssl_certificate_key` 在两个 443 server block 中重复书写；
+- `ssl_protocols` / `ssl_prefer_server_ciphers` 只在主 server block 写了一次，非 www→www 重定向 block 完成 301 前仍需先完成 TLS 握手，却未限制 `ssl_protocols`，存在接受老旧不安全 TLS 版本握手的隐患。
+
+**3. 单文件耦合带来的维护问题**
+
+- 每新增/下线一个项目，都要改动主文件，误改风险高；
+- 各项目无法独立纳入各自 git 仓库、由不同人维护；
+- upstream 端口分配散落，容易冲突。
+
+### 二、新方案：include 分治的模块化拆分
+
+nginx 原生支持 `include` 指令（本质是文本级拼接），且 `conf.d/*.conf` 已被主 `nginx.conf` 自动扫描加载。基于此，可将单文件拆分为「全局骨架 + 每项目一个文件」的分治结构。
+
+**推荐的目录结构：**
+
+```
+/etc/nginx/conf.d/
+  00-upstreams.conf        # 所有 upstream 定义（http 层级，必须在 server{} 外）
+  01-redirects.conf        # 80→443、非www→www 的重定向 server block
+  02-main.conf             # 主站 server{} 骨架 + include sites-enabled/*
+/etc/nginx/sites-enabled/  # 新建目录，每个项目/服务一个文件
+  mildlab.conf             # 首页 location /、/static/、/api、/butterfly
+  agenteam.conf            # agenteam 前端 + /api/agenteam 后端反代
+  gold.conf
+  news.conf
+  chunhua.conf
+  nucur.conf
+  agently.conf
+  hwan.conf
+  hwanyan.conf
+  github-webhook.conf
+```
+
+**各文件示例：**
+
+`00-upstreams.conf`（http 层级指令，不能塞进 server{}，必须独立）：
+
+```nginx
+upstream mildlab_backend    { server 127.0.0.1:8080; keepalive 32; }
+upstream gold_backend       { server 127.0.0.1:8081; keepalive 32; }
+upstream news_backend       { server 127.0.0.1:8082; keepalive 32; }
+upstream githubhook_backend { server 127.0.0.1:8086; keepalive 32; }
+upstream agenteam_backend   { server 127.0.0.1:8087; keepalive 32; }
+upstream chunhua_backend    { server 127.0.0.1:8088; keepalive 32; }
+upstream nucur_backend      { server 127.0.0.1:8089; keepalive 32; }
+upstream agently_backend    { server 127.0.0.1:8090; keepalive 32; }
+```
+
+`01-redirects.conf`：
+
+```nginx
+server {
+    listen 80;
+    server_name mild-juan-lab.com www.mild-juan-lab.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name mild-juan-lab.com;
+    include /etc/nginx/snippets/ssl-common.conf;
+    return 301 https://www.mild-juan-lab.com$request_uri;
+}
+```
+
+`/etc/nginx/snippets/ssl-common.conf`（抽公共 SSL 配置，并补上重定向 block 缺失的协议限制）：
+
+```nginx
+ssl_certificate /etc/nginx/ssl/***.pem;
+ssl_certificate_key /etc/nginx/ssl/***.key;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers on;
+```
+
+`02-main.conf`（只留全局骨架 + 一行 include）：
+
+```nginx
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name www.mild-juan-lab.com;
+
+    include /etc/nginx/snippets/ssl-common.conf;
+
+    location ~ /\. { deny all; }
+
+    # 各项目 location 全部拆到 sites-enabled/，按需增删互不影响
+    include /etc/nginx/sites-enabled/*.conf;
+}
+```
+
+`/etc/nginx/snippets/proxy-common.conf` 与 `proxy-sse.conf` 保持不变，作为可复用的公共片段。
+
+`sites-enabled/mildlab.conf`（首页站点自身的前端 + 后端）：
+
+```nginx
+# ---- mildlab 首页站点 ----
+root /opt/www/mildlab;
+index index.html;
+
+location / {
+    try_files $uri $uri/ /index.html;
+}
+
+location /static/ {
+    alias /opt/www/uploads/mildlab/;
+    autoindex on;
+    try_files $uri $uri/ =404;
+}
+
+error_page 404 /index.html;
+
+# mildlab 自己的后端（8080）
+# 注意：proxy_pass 末尾没有 "/"，不会剥离 /api 前缀，后端自己要认识并处理 /api
+location /api {
+    proxy_pass http://mildlab_backend;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_hide_header 'Access-Control-Allow-Origin';
+    add_header 'Access-Control-Allow-Origin' 'https://www.mild-juan-lab.com' always;
+    client_max_body_size 50M;
+}
+
+# butterfly（Django 应用，8091）
+location ^~ /butterfly {
+    proxy_pass http://localhost:8091;
+    include /etc/nginx/snippets/proxy-common.conf;
+    client_max_body_size 20M;
+}
+```
+
+`sites-enabled/agenteam.conf`（每个独立项目一份，前端 + 对应后端写在一起，语义完整、改动隔离）：
+
+```nginx
+location = /agenteam { return 301 /agenteam/; }
+location ^~ /agenteam/ {
+    alias /opt/www/agenteam/;
+    index index.html;
+    try_files $uri $uri/ /agenteam/index.html;
+}
+location ^~ /api/agenteam/ {
+    proxy_pass http://agenteam_backend/;
+    include /etc/nginx/snippets/proxy-sse.conf;
+    client_max_body_size 100M;
+}
+```
+
+其余 `gold.conf`、`news.conf`、`chunhua.conf`、`nucur.conf`、`agently.conf`、`hwan.conf`、`hwanyan.conf` 按同样方式，把原文件里对应那一小段 location 原样剪过去即可。需要注意，只有 agenteam 和 agently 这种用到了流式响应的才 include proxy-sse.conf，其他的应该是 include proxy-common.conf;
+
+`sites-enabled/github-webhook.conf`（转发给 Jenkins，8086）：
+
+```nginx
+# GitHub Webhook 回调入口（转发给 Jenkins，8086）
+location ^~ /github-webhook/ {
+    # proxy_pass 末尾带完整路径 /github-webhook/，不是单独的 "/"，
+    # 所以不会剥离前缀，location 匹配到的路径会原样透传给后端
+    # （Jenkins 插件要求回调路径必须是 /github-webhook/）
+    proxy_pass http://githubhook_backend/github-webhook/;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # webhook 触发后 Jenkins 可能同步跑构建流水线，耗时更长，
+    # 所以单独设更长的读超时，不复用 proxy-common.conf 的 60s
+    proxy_read_timeout 120s;
+
+    # upstream 是 http，外部访问是 https；避免 Jenkins 返回的
+    # Location/Refresh 跳转头把浏览器带回 http://
+    proxy_redirect http:// https://;
+}
+```
+
+### 三、拆分过程中的关键坑
+
+**1. `include` 只是文本拼接，同一上下文不能重复声明同一指令**
+
+`github-webhook.conf` 最初写成「`include proxy-common.conf` + 再单独写 `proxy_read_timeout 120s`」，但 `nginx -t` 直接报错。根因是：`include` 会把 `proxy-common.conf` 的内容原样插入到 location 块中，插入后该 location 块里就有了**两条 `proxy_read_timeout`**（一条来自被 include 的 60s，一条是手写的 120s），nginx 不允许同一上下文重复声明同一指令。
+
+> 父子上下文（如 `http{}` 设一次、`location{}` 再设一次覆盖）是允许的；但**同一层级重复声明不允许**。
+
+因此，凡需要与公共片段不同取值（如更长的 `proxy_read_timeout`）的场景，应**展开写全**，不用 `include` 复用；反之取值完全一致时才用 `include`。
+
+**2. `root`/`index` 写在被 include 的子文件里依然合法**
+
+`root` 写在 `mildlab.conf` 中，通过 `include` 插入到 `server{}` 内部依然合法——`include` 只是文本级拼接，不影响指令生效范围，`root` 会正常作用于该 server block 下所有未单独指定 `root` 的 location。
+
+**3. `/api` 与 `/api/xxx/` 反代风格不一致（历史遗留，保持原样）**
+
+- `/api`（mildlab 自己）的 `proxy_pass http://mildlab_backend;` 末尾**无** `/`，不剥离前缀，后端自己认 `/api` 前缀；
+- `/api/xxx/`（其他服务）的 `proxy_pass http://xxx_backend/;` 末尾**带** `/`，剥离前缀。
+
+这是历史遗留、各自后端实现方式不同，不是 bug。拆分时保持原样即可，**不要顺手"统一风格"**，否则 mildlab 后端会因收到多出的 `/api` 前缀而 404。
+
+**4. `default.conf` 建议清理**
+
+安装包自带的 `default.conf` 目前 `listen 80; server_name localhost;` 未声明 `default_server`，但因文件名字母序 `d` 排在 `m` 前，会被 nginx 当作 80 端口的默认兜底虚拟主机。有人直接用服务器 IP 或未知域名访问会打到"裸机欢迎页"，属于信息暴露面，建议删除或显式标注 `default_server` 并返回 444/403。
+
+### 四、原方案 vs 新方案对比
+
+| 维度 | 原方案（单文件 `mynginx.conf`） | 新方案（include 分治） |
+|------|-------------------------------|----------------------|
+| 文件规模 | 数百行，upstream/SSL/重定向/十几个 location 混在一起 | 主文件仅几十行骨架，各模块职责单一 |
+| 增删项目 | 每次都要改主文件，误改风险高 | 只增删 `sites-enabled/` 下对应文件，主文件不动 |
+| 可维护性 | 路由规则堆叠，定位困难 | 一个项目一个文件，语义完整、改动隔离 |
+| 团队协作 | 无法分仓库/分人维护 | 各项目文件可分别纳入各自 git 仓库 |
+| upstream 管理 | 端口分配散落，易冲突 | 集中在 `00-upstreams.conf`，一眼看清所有端口 |
+| SSL 配置 | 多处重复，TLS 策略不统一 | 抽 `ssl-common.conf`，一处修改全局生效 |
+| 语法隐患 | `^~/xxx/` 缺空格导致路由失效 | 统一 `^~ /xxx/` 规范写法 |
+
+### 五、具体实践
+
+拆分落地后，`/etc/nginx/` 下的配置呈现出清晰的分层目录结构，一眼即可看懂每个文件负责什么：
+
+```text
+/etc/nginx/
+├── conf.d/                          # 主 nginx.conf 自动加载
+│   ├── 00-upstreams.conf            # 所有 upstream 定义（http 层级，必须在 server{} 外）
+│   ├── 01-redirects.conf            # 80→443、非 www→www 重定向 server block
+│   └── 02-main.conf                 # 主站 server{} 骨架 + include sites-enabled/*
+├── sites-enabled/                   # 每个项目/服务一个文件
+│   ├── mildlab.conf                 # 首页 /、/static/、/api、/butterfly
+│   ├── agenteam.conf                # agenteam 前端 + /api/agenteam 后端反代
+│   ├── gold.conf                    # gold 前端 + /api/gold 后端反代
+│   ├── news.conf                    # news 前端 + /api/news 后端反代
+│   ├── chunhua.conf                 # chunhua 前端 + /api/chunhua 后端反代
+│   ├── nucur.conf                   # nucur 前端 + /api/nucur 后端反代
+│   ├── agently.conf                 # agently 前端 + /api/agently 后端反代
+│   ├── hwan.conf                    # hwan 前端
+│   ├── hwanyan.conf                 # hwanyan 前端
+│   └── github-webhook.conf          # Jenkins webhook 回调入口
+└── snippets/                        # 可复用公共片段
+    ├── ssl-common.conf              # SSL 证书 + TLS 策略
+    ├── proxy-common.conf            # 通用反代头 + 60s 超时
+    └── proxy-sse.conf               # SSE 流式（关闭缓冲）
+```
+
+对照上图，新方案的"一目了然"体现在三个层面：
+
+1. **upstream 独立成文件**：`00-upstreams.conf` 集中列出所有后端端口（8080/8081/8082/8086/8087/8088/8089/8090），端口分配一眼看清，不再散落在数百行里。
+2. **每个项目一个文件**：`sites-enabled/` 下 `mildlab.conf`、`agenteam.conf`、`gold.conf`、`news.conf`…… 每份文件语义完整（前端静态 + 对应后端反代写在一起），新增/下线项目只需增删对应文件，`20-main.conf` 主骨架稳定不动。
+3. **公共片段复用**：`snippets/` 把 SSL、通用反代头、SSE 三类公共配置抽出，各 server/location 用 `include` 一行复用，避免重复。
+
+最后：
+
+```bash
+# 按上述结构创建/拆分各文件后，先测语法再 reload，避免直接挂掉
+nginx -t
+systemctl reload nginx   # 或 nginx -s reload
+```
+
+### 六、小结
+
+| 要点 | 结论 |
+|------|------|
+| 拆分手段 | 用 nginx `include` 指令（文本级拼接）+ `sites-enabled/` 目录 |
+| 拆分原则 | upstream（http 层）独立、重定向独立、主 server 只留骨架、每项目一个文件 |
+| 关键坑 1 | `^~` 修饰符与路径之间必须加空格，否则路由永远匹配不到 |
+| 关键坑 2 | `include` 导致同一上下文重复声明指令会报错，需覆盖取值时应展开写 |
+| 关键坑 3 | 历史遗留的 `/api`（不剥离）与 `/api/xxx/`（剥离）差异保持原样，勿顺手统一 |
+| 核心收益 | 模块化、清晰、便于维护，增删项目零侵入主文件 |
+
+---
+
+## 6. Jenkins 安装与后端服务部署流水线配置
 
 ### 问题
 如何在 CentOS 8 服务器上安装 Jenkins，并配置一条后端服务的构建部署流水线，实现"拉代码 → 构建 → 部署 → 重启服务"的自动化？
@@ -4547,7 +4847,7 @@ Secret **不在任务（Job/Pipeline）配置页里**，而是在 Jenkins 全局
 
 
 
-## 6. GitHub 的 Webhook 触发 Jenkins 任务
+## 7. GitHub 的 Webhook 触发 Jenkins 任务
 
 ### 问题
 如何实现"开发人员把代码 push 到 GitHub 后，Jenkins 自动拉取最新代码并触发构建 / 部署任务"？
@@ -4704,7 +5004,7 @@ Jenkins 端校验逻辑（伪代码）：
 
 
 
-## 7. Jenkins 与 systemd 的应用自启及端口冲突分析
+## 8. Jenkins 与 systemd 的应用自启及端口冲突分析
 
 ### 问题
 在切换到 Jenkins 管理应用部署后：① 如何在 Jenkins 里设置服务器开机时自动启动应用？② 如果 Jenkins 设置了自启，那之前配置的 `systemctl enable app` 会不会在启动时产生端口冲突？
@@ -4781,7 +5081,7 @@ nohup /opt/nucur/bin/nucur &
 
 
 
-## 8. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
+## 9. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
 
 ### 问题
 在 Jenkins 自动化部署 nucur 服务时，`/opt/nucur` 各目录属主是 `user-nucur`，而 Jenkins 以 `jenkins` 用户运行，导致 `mv`、`chown` 等操作权限不足。有人会这样配置 sudo 白名单：
@@ -4965,7 +5265,7 @@ jenkins 在整个 `/opt/nucur` 里，标准情况下唯一能写的地方就是 
 
 
 
-## 9. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
+## 10. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
 
 ### 问题
 前端 `nucur-web` 的 Jenkins 部署脚本把打包产物部署到 `/opt/www/nucur`，为了让 CI 能写入，把该目录权限调整为 `drwxr-xr-x jenkins jenkins`。这样做是否标准？有哪些权限隐患？
@@ -5047,7 +5347,7 @@ npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
 
 
 
-## 10. Docker 容器技术入门与常用命令及 Demo 脚本
+## 11. Docker 容器技术入门与常用命令及 Demo 脚本
 
 ### 问题
 Docker 是什么？它解决了什么问题？如何编写一个简单的 Docker 部署脚本？
@@ -5244,7 +5544,7 @@ chmod +x deploy.sh
 
 
 
-## 11. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
+## 12. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
 
 ### 问题
 如何把一个原本"裸机部署"（编译二进制 → mv → systemctl restart）的 Go 后端服务，改造成 Docker 化交付？改造过程中有哪些容易踩的坑？
@@ -5530,7 +5830,7 @@ fi
 
 
 
-## 12. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
+## 13. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
 
 ### 问题
 nucur 服务依赖宿主机的一些本地资源：`/opt/nucur/env/env.config`（环境变量配置，含数据库 DSN、配置开关等）、`/opt/nucur/log/`（生成的日志）、`/opt/nucur/uploads/`（用户上传的资源，通过 nginx 暴露路径访问）、`/opt/nucur/bin/nucur`（可执行二进制）。改用 Docker 后这些资源要如何处理？Docker 的价值是不是就是把应用及所有依赖环境全部打进镜像？
@@ -5618,7 +5918,7 @@ nginx 跑在宿主机上（非容器化），直接配置 `location /uploads/ { 
 
 
 
-## 13. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
+## 14. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
 
 ### 问题
 服务器装好 Docker 后，要打通 GitHub → Jenkins → Docker 链路，是否需要执行 `sudo usermod -aG docker jenkins`？不配置会怎样？有哪些更安全的替代方案？
@@ -5726,7 +6026,7 @@ environment {
 
 
 
-## 14. Jenkins 公网暴露收敛与管理入口安全
+## 15. Jenkins 公网暴露收敛与管理入口安全
 
 ### 问题
 Jenkins 未在 nginx 配置 8086 映射，但在云安全组里对 `0.0.0.0/0` 开放了 8086（为了 GitHub 回调）。这是否等于把 Jenkins 暴露在公网？还能不能做 `usermod -aG docker jenkins`？收敛后是否就无法管理流水线了？
@@ -5825,7 +6125,7 @@ location /github-webhook/ {
 
 
 
-## 15. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
+## 16. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
 
 ### 问题
 如何落地「nginx 接管公网入口、Jenkins 本体完全不直接暴露」的方案？给出可执行的完整步骤。
@@ -6026,7 +6326,7 @@ curl -I https://jenkins.yourdomain.com/
 
 
 
-## 16. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
+## 17. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
 
 ### 问题
 对于个人开发的单服务器应用（如 nucur 这种 Go 项目），用 Docker 是不是显得 "杀鸡焉用牛刀"？其实 github + jenkins 就已足够？
@@ -6100,7 +6400,7 @@ Jenkins 流水线简化为：`go build → scp 到目标路径 → systemctl res
 
 
 
-## 17. Kubernetes 入门：它因何出现、解决了什么问题
+## 18. Kubernetes 入门：它因何出现、解决了什么问题
 
 ### 问题
 详细介绍 Kubernetes（K8s）：它为什么会出现？解决了哪些问题？
