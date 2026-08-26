@@ -26,19 +26,20 @@
 - [1. 服务器上编译基于 go 实现的后端代码并部署的流程](#1-服务器上编译基于-go-实现的后端代码并部署的流程)
 - [2. 服务器上编译基于 vue 实现的前端代码并部署的流程](#2-服务器上编译基于-vue-实现的前端代码并部署的流程)
 - [3. 前端项目部署到子路径（/xxx/）下的白屏问题排查与解决](#3-前端项目部署到子路径xxx下的白屏问题排查与解决)
-- [4. Jenkins 安装与后端服务部署流水线配置](#4-jenkins-安装与后端服务部署流水线配置)
-- [5. GitHub 的 Webhook 触发 Jenkins 任务](#5-github-的-webhook-触发-jenkins-任务)
-- [6. Jenkins 与 systemd 的应用自启及端口冲突分析](#6-jenkins-与-systemd-的应用自启及端口冲突分析)
-- [7. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离](#7-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离)
-- [8. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践](#8-前端静态站点-jenkins-部署的权限与原子发布最佳实践)
-- [9. Docker 容器技术入门与常用命令及 Demo 脚本](#9-docker-容器技术入门与常用命令及-demo-脚本)
-- [10. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型](#10-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型)
-- [11. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理](#11-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理)
-- [12. Jenkins 访问 Docker Daemon 的权限方案与安全权衡](#12-jenkins-访问-docker-daemon-的权限方案与安全权衡)
-- [13. Jenkins 公网暴露收敛与管理入口安全](#13-jenkins-公网暴露收敛与管理入口安全)
-- [14. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#14-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
-- [15. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#15-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
-- [16. Kubernetes 入门：它因何出现、解决了什么问题](#16-kubernetes-入门它因何出现解决了什么问题)
+- [4. 多服务共享域名下的 API 网关路径分发与 proto 路由前缀设计](#4-多服务共享域名下的-api-网关路径分发与-proto-路由前缀设计)
+- [5. Jenkins 安装与后端服务部署流水线配置](#5-jenkins-安装与后端服务部署流水线配置)
+- [6. GitHub 的 Webhook 触发 Jenkins 任务](#6-github-的-webhook-触发-jenkins-任务)
+- [7. Jenkins 与 systemd 的应用自启及端口冲突分析](#7-jenkins-与-systemd-的应用自启及端口冲突分析)
+- [8. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离](#8-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离)
+- [9. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践](#9-前端静态站点-jenkins-部署的权限与原子发布最佳实践)
+- [10. Docker 容器技术入门与常用命令及 Demo 脚本](#10-docker-容器技术入门与常用命令及-demo-脚本)
+- [11. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型](#11-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型)
+- [12. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理](#12-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理)
+- [13. Jenkins 访问 Docker Daemon 的权限方案与安全权衡](#13-jenkins-访问-docker-daemon-的权限方案与安全权衡)
+- [14. Jenkins 公网暴露收敛与管理入口安全](#14-jenkins-公网暴露收敛与管理入口安全)
+- [15. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#15-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
+- [16. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#16-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
+- [17. Kubernetes 入门：它因何出现、解决了什么问题](#17-kubernetes-入门它因何出现解决了什么问题)
 
 ### 服务器运维相关
 - [1. Linux 命令行提示符解析](#1-linux-命令行提示符解析)
@@ -4113,7 +4114,112 @@ React Router 同步设置 basename：
 
 ---
 
-## 4. Jenkins 安装与后端服务部署流水线配置
+<a id="4-多服务共享域名下的-api-网关路径分发与-proto-路由前缀设计"></a>
+
+## 4. 多服务共享域名下的 API 网关路径分发与 proto 路由前缀设计
+
+### 场景描述
+
+单台服务器上运行着多个互不相干的微服务（如 agenteam、gold、news），它们各自基于 gRPC + grpc-gateway 暴露 REST 接口，且接口路由风格统一为 `/v1/agents/...`、`/v1/teams/...`、`/v1/gold/...`、`/v1/news/...`，分别监听不同端口。前端部署在子路径下，通过 `VITE_API_BASE_URL` 携带业务前缀发起请求。问题在于：**如何在一个对外统一入口（域名 + 443）下，把这些请求正确分发到对应的后端服务进程？**
+
+### 一、完整请求链路验证
+
+以 agenteam 服务为例，端到端请求链路如下：
+
+```
+浏览器 fetch('/api/agenteam/v1/teams', ...)
+  → 实际请求 https://www.mild-juan-lab.com/api/agenteam/v1/teams
+  → nginx 命中 location ^~ /api/agenteam/
+  → proxy_pass http://127.0.0.1:8087/;（末尾带 /，剥离掉 location 匹配的 /api/agenteam/ 前缀）
+  → 实际转发给后端 http://127.0.0.1:8087/v1/teams
+  → 命中 grpc-gateway 中 team.proto 声明的 post: "/v1/teams"
+```
+
+**关键细节：`proxy_pass` 末尾斜杠的前缀剥离规则**（nginx 常见隐性坑）：
+
+| 写法 | 行为 |
+|------|------|
+| `location ^~ /api/agenteam/` + `proxy_pass http://backend/;`（末尾带 `/`） | 用 `proxy_pass` 的 URI 部分替换 location 匹配的前缀，等价于把 `/api/agenteam/` 前缀"抹掉"，剩余 `v1/teams` 拼到 `/` 后 → `/v1/teams` ✅ |
+| `location ^~ /api/agenteam/` + `proxy_pass http://backend;`（**无**末尾 `/`） | 不做前缀替换，把完整原始路径 `/api/agenteam/v1/teams` 原样转发，后端若不认识该前缀则 404 ❌ |
+
+因此"带末尾斜杠"是正确的推荐写法。
+
+### 二、为什么 proto 定义 `/v1/...` 而非 `/agenteam/v1/...`
+
+**问题 1：`/v1/` 前缀的意义是版本控制吗？**
+
+是，核心目的正是 **API 版本管理**，完整来说有三层考虑：
+
+1. **版本隔离**：未来接口发生不兼容变更（字段语义变化、删字段等）时，可新增 `/v2/teams`，让 `/v1/` 老客户端继续使用旧行为、新客户端切到 `/v2/`，两者并存平滑过渡，避免"one-shot"强制所有调用方同步升级。
+2. **gRPC / grpc-gateway 生态惯例**：proto 中 `package agenteam.v1;` 本身携带版本号，`google.api.http` 里的 `/v1/...` 通常与 package 版本对齐，是社区（Google APIs、grpc-gateway 官方示例）的标准做法，一眼即知接口所属的"协议版本"。
+3. **与服务/项目名解耦**：`/v1/` 只表达"第几版接口协议"，不表达"这是哪个服务"。
+
+**问题 2：为什么不在 proto 里写 `/agenteam/v1/...`（带项目名）？**
+
+核心原因是 **职责分离**：proto/后端只应关注"业务路由"，而"服务在基础设施里挂在哪个路径下"是部署期关注点，不应写死在协议定义里。
+
+- **同一份 proto/服务可能部署到不同路径下**：生产环境经 nginx 挂在 `/api/agenteam/`，本地开发前端直连 `localhost:8087` 时根本没有 `/agenteam` 这层；未来切换网关（APISIX、Kong、云上 API 网关）时挂载路径也可能完全不同。
+- **写死项目名前缀会把协议与特定部署形态绑定**：一旦部署路径变化（项目改名、迁移网关路径），就要改 proto、重新生成代码、重新编译上线——这本该是改一行 nginx 配置就能解决的事。
+- **grpc-gateway 生成的 mux 路由是进程内的"业务路由表"**：它不应感知自己最终会通过什么外部路径被访问，只应保持"纯业务语义"（`/v1/teams` 表达"团队资源的 v1 版本 REST 接口"）。
+- **对外前缀是"网关/边界"关注点**：应由 nginx/API Gateway 负责。同一个后端可同时被多个前缀/域名接入（内网 `agenteam-internal.local/v1/...`，外网 `www.domain/api/agenteam/v1/...`），后端代码无需任何改动。
+
+> **一句话总结**：`/v1/` 属于接口协议本身的版本标识，应写进 proto；而 `/agenteam` 这类项目名前缀属于外部访问路径/网关路由，应交由 nginx 等边界层处理，两者分层解耦、各自变化互不影响。这与"Vite base 路径"是同一思路：部署在哪个子路径下属于构建/部署配置层，不应硬编码进业务代码。
+
+### 三、多服务共享入口时的分发方案
+
+**为什么必须按前缀分发？**
+
+多服务各自的 rpc 路由风格统一为 `/v1/gold/...`、`/v1/news/...`，分属不同端口。若不在 nginx 里配置 `location ^~ /api/agenteam/`、`location ^~ /api/gold/`、`location ^~ /api/news/` 进行区分，就无法在应用层完成分发——因为 `location / { proxy_pass http://???; }` 的单一入口无法同时指向多个端口。
+
+**两种可选方案：**
+
+| 方案 | 做法 | 结论 |
+|------|------|------|
+| 方案 1：合并为单服务 | 将多个 rpc 方法揉进一个服务、共用一个端口，即配置 `location / { proxy_pass http://{公共端口}; }` | ❌ 不现实：业务无关联，强制合并会导致臃肿；且不同业务的发布节奏、故障域、扩缩容策略各异，合并后任一模块 bug/重启都会影响其他业务，违反微服务独立部署原则 |
+| 方案 2：nginx 网关分发 | `/api/agenteam/ → 8087`、`/api/gold/ → 8088`、`/api/news/ → 8089` | ✅ 唯一现实且规范的选择 |
+
+方案 2 的配置即一张"网关路由表"：
+
+```nginx
+location ^~ /api/agenteam/ { proxy_pass http://127.0.0.1:8087/; }
+location ^~ /api/gold/     { proxy_pass http://127.0.0.1:8088/; }
+location ^~ /api/news/     { proxy_pass http://127.0.0.1:8089/; }
+```
+
+**本质**：这是经典的 **API Gateway 路径分发（Path-based Routing）** 模式——一个对外统一入口，nginx 充当网关，按 URL 前缀将请求分发到不同后端微服务进程。K8s Ingress、云上 API 网关、Kong/APISIX 本质上都在做同一件事。各服务 proto 里都只有干净的 `/v1/xxx`，互不冲突，路由复杂度全部收敛在 nginx 层；谁上线、下线、迁移端口都不影响其他服务和前端代码。这也是"项目名前缀应交给网关层而非写进 proto"这一原则的完整印证。
+
+### 四、延伸：路径前缀 vs 子域名
+
+除了"同域名 + 路径前缀区分"外，另一种常见思路是**子域名区分**：
+
+```nginx
+agenteam.domain.com → proxy_pass http://127.0.0.1:8087/;
+gold.domain.com     → proxy_pass http://127.0.0.1:8088/;
+news.domain.com     → proxy_pass http://127.0.0.1:8089/;
+```
+
+| 维度 | 路径前缀（本场景） | 子域名 |
+|------|-------------------|--------|
+| 证书 | 一张证书搞定所有服务 | 需泛域名证书或每个子域单独签 |
+| SPA 前端部署 | 需处理 base 路径（已踩过坑） | 前端可用根路径 `/`，更简单 |
+| Cookie/CORS | 天然同源，无跨域问题 | 跨子域可能需处理 Cookie domain/CORS |
+| DNS 管理成本 | 无需额外记录 | 每个服务需加一条 DNS 记录 |
+
+两种方式没有绝对优劣：路径前缀在证书管理与同源请求上更省心，代价是前端多一层 base / `VITE_API_BASE_URL` 配置；子域名反之。二者都是合理的工程选择。
+
+### 五、小结
+
+| 要点 | 结论 |
+|------|------|
+| 请求链路 | 前端统一携带 `/api/{服务名}` 前缀，nginx 按前缀剥离后转发到对应后端端口 |
+| `proxy_pass` 末尾斜杠 | 带 `/` 才做前缀剥离，无 `/` 会原样转发（易 404） |
+| `/v1/` 前缀 | 属于 API 版本标识，应写进 proto |
+| `/agenteam` 项目名前缀 | 属于外部访问路径，应交由 nginx/网关层，不写进 proto |
+| 多服务分发 | 采用 API Gateway 路径分发（Path-based Routing），按前缀映射到不同端口 |
+
+---
+
+## 5. Jenkins 安装与后端服务部署流水线配置
 
 ### 问题
 如何在 CentOS 8 服务器上安装 Jenkins，并配置一条后端服务的构建部署流水线，实现"拉代码 → 构建 → 部署 → 重启服务"的自动化？
@@ -4441,7 +4547,7 @@ Secret **不在任务（Job/Pipeline）配置页里**，而是在 Jenkins 全局
 
 
 
-## 5. GitHub 的 Webhook 触发 Jenkins 任务
+## 6. GitHub 的 Webhook 触发 Jenkins 任务
 
 ### 问题
 如何实现"开发人员把代码 push 到 GitHub 后，Jenkins 自动拉取最新代码并触发构建 / 部署任务"？
@@ -4598,7 +4704,7 @@ Jenkins 端校验逻辑（伪代码）：
 
 
 
-## 6. Jenkins 与 systemd 的应用自启及端口冲突分析
+## 7. Jenkins 与 systemd 的应用自启及端口冲突分析
 
 ### 问题
 在切换到 Jenkins 管理应用部署后：① 如何在 Jenkins 里设置服务器开机时自动启动应用？② 如果 Jenkins 设置了自启，那之前配置的 `systemctl enable app` 会不会在启动时产生端口冲突？
@@ -4675,7 +4781,7 @@ nohup /opt/nucur/bin/nucur &
 
 
 
-## 7. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
+## 8. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
 
 ### 问题
 在 Jenkins 自动化部署 nucur 服务时，`/opt/nucur` 各目录属主是 `user-nucur`，而 Jenkins 以 `jenkins` 用户运行，导致 `mv`、`chown` 等操作权限不足。有人会这样配置 sudo 白名单：
@@ -4859,7 +4965,7 @@ jenkins 在整个 `/opt/nucur` 里，标准情况下唯一能写的地方就是 
 
 
 
-## 8. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
+## 9. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
 
 ### 问题
 前端 `nucur-web` 的 Jenkins 部署脚本把打包产物部署到 `/opt/www/nucur`，为了让 CI 能写入，把该目录权限调整为 `drwxr-xr-x jenkins jenkins`。这样做是否标准？有哪些权限隐患？
@@ -4941,7 +5047,7 @@ npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
 
 
 
-## 9. Docker 容器技术入门与常用命令及 Demo 脚本
+## 10. Docker 容器技术入门与常用命令及 Demo 脚本
 
 ### 问题
 Docker 是什么？它解决了什么问题？如何编写一个简单的 Docker 部署脚本？
@@ -5138,7 +5244,7 @@ chmod +x deploy.sh
 
 
 
-## 10. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
+## 11. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
 
 ### 问题
 如何把一个原本"裸机部署"（编译二进制 → mv → systemctl restart）的 Go 后端服务，改造成 Docker 化交付？改造过程中有哪些容易踩的坑？
@@ -5424,7 +5530,7 @@ fi
 
 
 
-## 11. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
+## 12. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
 
 ### 问题
 nucur 服务依赖宿主机的一些本地资源：`/opt/nucur/env/env.config`（环境变量配置，含数据库 DSN、配置开关等）、`/opt/nucur/log/`（生成的日志）、`/opt/nucur/uploads/`（用户上传的资源，通过 nginx 暴露路径访问）、`/opt/nucur/bin/nucur`（可执行二进制）。改用 Docker 后这些资源要如何处理？Docker 的价值是不是就是把应用及所有依赖环境全部打进镜像？
@@ -5512,7 +5618,7 @@ nginx 跑在宿主机上（非容器化），直接配置 `location /uploads/ { 
 
 
 
-## 12. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
+## 13. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
 
 ### 问题
 服务器装好 Docker 后，要打通 GitHub → Jenkins → Docker 链路，是否需要执行 `sudo usermod -aG docker jenkins`？不配置会怎样？有哪些更安全的替代方案？
@@ -5620,7 +5726,7 @@ environment {
 
 
 
-## 13. Jenkins 公网暴露收敛与管理入口安全
+## 14. Jenkins 公网暴露收敛与管理入口安全
 
 ### 问题
 Jenkins 未在 nginx 配置 8086 映射，但在云安全组里对 `0.0.0.0/0` 开放了 8086（为了 GitHub 回调）。这是否等于把 Jenkins 暴露在公网？还能不能做 `usermod -aG docker jenkins`？收敛后是否就无法管理流水线了？
@@ -5719,7 +5825,7 @@ location /github-webhook/ {
 
 
 
-## 14. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
+## 15. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
 
 ### 问题
 如何落地「nginx 接管公网入口、Jenkins 本体完全不直接暴露」的方案？给出可执行的完整步骤。
@@ -5920,7 +6026,7 @@ curl -I https://jenkins.yourdomain.com/
 
 
 
-## 15. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
+## 16. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
 
 ### 问题
 对于个人开发的单服务器应用（如 nucur 这种 Go 项目），用 Docker 是不是显得 "杀鸡焉用牛刀"？其实 github + jenkins 就已足够？
@@ -5994,7 +6100,7 @@ Jenkins 流水线简化为：`go build → scp 到目标路径 → systemctl res
 
 
 
-## 16. Kubernetes 入门：它因何出现、解决了什么问题
+## 17. Kubernetes 入门：它因何出现、解决了什么问题
 
 ### 问题
 详细介绍 Kubernetes（K8s）：它为什么会出现？解决了哪些问题？
@@ -13140,19 +13246,6 @@ flowchart TD
 | **递归字符切分** | 先用大分隔符（段落），不行再降级到小分隔符（句子） | 通用性最强 |
 | **代码感知切分** | 按函数/类/方法边界切割代码 | 代码仓库 |
 
-```python
-# Python示例：递归字符切分
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=500,        # 每块约500字符
-    chunk_overlap=50,      # 相邻块重叠50字符，避免在关键位置切断
-    separators=["\n\n", "\n", "。", ".", " ", ""]  # 优先在段落边界切断
-)
-
-chunks = splitter.split_documents(documents)
-```
-
 #### 4.2 切分四要素
 
 | 要素 | 含义 | 建议值 |
@@ -13205,20 +13298,6 @@ flowchart LR
 | **Cohere Embed v3** | 1024 | 512 | 企业级，多语言 |
 | **m3e-base（中文）** | 768 | 512 | 中文开源首选，轻量 |
 
-```python
-# Python示例：使用OpenAI Embedding
-from openai import OpenAI
-client = OpenAI()
-
-response = client.embeddings.create(
-    model="text-embedding-3-small",
-    input="Go语言中的Context用于传递请求上下文",
-    dimensions=512  # 可选：降低维度节约存储
-)
-
-vector = response.data[0].embedding  # 512维向量
-```
-
 **选择建议：**
 - **中文为主** → BGE-M3 或 m3e
 - **多语言/高精度** → OpenAI text-embedding-3-large
@@ -13243,27 +13322,6 @@ vector = response.data[0].embedding  # 512维向量
 | **Pinecone** | 云服务 | 免运维，按量付费 |
 | **pgvector** | PostgreSQL扩展 | 已有PG，不想引入新组件 |
 | **Elasticsearch** | 全文+向量混合 | 需要关键词+语义混合检索 |
-
-```python
-# Python示例：使用Chroma（最轻量）
-import chromadb
-
-client = chromadb.Client()
-collection = client.create_collection(name="knowledge_base")
-
-# 存入向量和文档
-collection.add(
-    documents=["Go语言Context用于传递请求上下文", "Redis分布式锁用于跨进程同步"],
-    metadatas=[{"source": "go_doc.md"}, {"source": "redis_doc.md"}],
-    ids=["doc_1", "doc_2"]
-)
-
-# 语义检索
-results = collection.query(
-    query_texts=["如何在Go中传递用户信息？"],
-    n_results=3  # 返回最相似的3个
-)
-```
 
 #### 6.2 索引策略
 
