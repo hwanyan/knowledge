@@ -20,7 +20,7 @@
 - [3. 反代到后端为什么不用 HTTP/2？](#3-反代到后端为什么不用-http-2)
 - [4. 什么是 WebSocket？为什么有 HTTP 了还要用 WebSocket？](#4-什么是-websocket为什么有-http-了还要用-websocket)
 - [5. 什么是内网穿透](#5-什么是内网穿透)
-- [6. SSE流式传输的原理](#6-sse流式传输的原理)
+- [6. SSE流式传输的原理（为什么流式输出用SSE而不是websocket）](#6-sse流式传输的原理为什么流式输出用SSE而不是websocket)
 
 ### 服务器应用部署
 - [1. 服务器上编译基于 go 实现的后端代码并部署的流程](#1-服务器上编译基于-go-实现的后端代码并部署的流程)
@@ -3128,7 +3128,7 @@ ngrok http 5173      # 一键生成公网链接
 3.  **单点依赖**：中转服务器一挂，所有隧道都断，生产环境建议配置高可用
 4.  **合规问题**：部分公司内网安全策略禁止穿透工具，使用前先确认
 
-## 6. SSE流式传输的原理
+## 6. SSE流式传输的原理（为什么流式输出用SSE而不是websocket）
 
 ### 一、什么是SSE？
 
@@ -3323,126 +3323,7 @@ sequenceDiagram
 
 ---
 
-### 六、Go语言实现SSE（标准生产级写法）
-
-#### 6.1 服务端（基于Gin框架）
-
-```go
-// SSEHandler 处理SSE流式请求
-func SSEHandler(c *gin.Context) {
-    // 1. 设置SSE必需的响应头
-    c.Header("Content-Type", "text/event-stream")
-    c.Header("Cache-Control", "no-cache")
-    c.Header("Connection", "keep-alive")
-    c.Header("X-Accel-Buffering", "no")  // 禁用Nginx缓冲
-    c.Header("Access-Control-Allow-Origin", "*")
-
-    // 2. 获取底层ResponseWriter和flusher
-    w := c.Writer
-    flusher, ok := w.(http.Flusher)
-    if !ok {
-        c.String(500, "不支持流式传输")
-        return
-    }
-
-    // 3. 获取请求上下文（用于检测客户端断开）
-    ctx := c.Request.Context()
-
-    // 4. 模拟流式输出（实际场景替换为LLM调用）
-    messages := []string{"你好", "！", "我是", "AI助手", "，", "很高兴", "为你服务"}
-    
-    for i, msg := range messages {
-        select {
-        case <-ctx.Done():
-            // 客户端断开连接，立即退出
-            log.Println("客户端断开连接，停止推送")
-            return
-        default:
-            // 发送SSE事件
-            fmt.Fprintf(w, "data: %s\n\n", msg)
-            flusher.Flush()  // 🔑 关键：立即刷新到TCP发送缓冲区
-            
-            // 模拟LLM推理延迟
-            time.Sleep(100 * time.Millisecond)
-        }
-    }
-
-    // 5. 发送结束标记
-    fmt.Fprintf(w, "data: [DONE]\n\n")
-    flusher.Flush()
-}
-```
-
-#### 6.2 服务端（标准库 net/http 写法）
-
-```go
-func SSEHandler(w http.ResponseWriter, r *http.Request) {
-    // 检查是否支持flusher
-    flusher, ok := w.(http.Flusher)
-    if !ok {
-        http.Error(w, "Streaming unsupported!", http.StatusInternalServerError)
-        return
-    }
-
-    w.Header().Set("Content-Type", "text/event-stream")
-    w.Header().Set("Cache-Control", "no-cache")
-    w.Header().Set("Connection", "keep-alive")
-    w.Header().Set("X-Accel-Buffering", "no")
-
-    ctx := r.Context()
-
-    for i := 0; i < 10; i++ {
-        select {
-        case <-ctx.Done():
-            return
-        default:
-            // 发送事件（含id，支持断点重连）
-            fmt.Fprintf(w, "id: %d\n", i)
-            fmt.Fprintf(w, "event: message\n")
-            fmt.Fprintf(w, "data: 第%d条消息\n\n", i)
-            flusher.Flush()
-            time.Sleep(500 * time.Millisecond)
-        }
-    }
-}
-```
-
-#### 6.3 Go客户端接收SSE
-
-```go
-func ReceiveSSE(url string) error {
-    req, _ := http.NewRequest("GET", url, nil)
-    req.Header.Set("Accept", "text/event-stream")
-    req.Header.Set("Cache-Control", "no-cache")
-
-    client := &http.Client{
-        Timeout: 0, // 不设超时，长连接
-    }
-
-    resp, err := client.Do(req)
-    if err != nil {
-        return err
-    }
-    defer resp.Body.Close()
-
-    // 使用bufio逐行读取SSE流
-    scanner := bufio.NewScanner(resp.Body)
-    for scanner.Scan() {
-        line := scanner.Text()
-        
-        if strings.HasPrefix(line, "data: ") {
-            data := strings.TrimPrefix(line, "data: ")
-            // 处理收到的数据（如输出到终端）
-            fmt.Println(data)
-        }
-    }
-    return scanner.Err()
-}
-```
-
----
-
-### 七、为什么ChatGPT/AI应用都选SSE？
+### 六、为什么ChatGPT/AI应用都选SSE？
 
 以你熟悉的场景为例，当你在ChatGPT中输入一个问题，它是怎么"一个字一个字"蹦出来的？
 
@@ -3471,9 +3352,9 @@ flowchart TD
 
 ---
 
-### 八、SSE的生产环境注意事项
+### 七、SSE的生产环境注意事项
 
-#### 8.1 Nginx反向代理配置
+#### 7.1 Nginx反向代理配置
 
 如果你的服务前有Nginx，**必须做以下配置**，否则SSE会变成普通HTTP响应：
 
@@ -3493,7 +3374,7 @@ location /api/stream {
 }
 ```
 
-#### 8.2 常见坑与解决方案
+#### 7.2 常见坑与解决方案
 
 | 问题 | 现象 | 原因 | 解决 |
 |------|------|------|------|
@@ -3503,7 +3384,7 @@ location /api/stream {
 | **HTTP/2不生效** | SSE在HTTP/2下行为异常 | HTTP/2多路复用可能干扰SSE流 | 确认HTTP/2实现支持SSE，必要时降级到HTTP/1.1 |
 | **移动端收不到** | iOS/Android EventSource不触发 | App进入后台，系统暂停网络 | 移动端需用原生TCP连接，不能用浏览器的EventSource |
 
-#### 8.3 心跳保活机制
+#### 7.3 心跳保活机制
 
 ```go
 // 心跳保活：定时发送SSE注释（客户端会忽略以:开头的行）
@@ -3522,7 +3403,7 @@ go func() {
 }()
 ```
 
-#### 8.4 连接数管理
+#### 7.4 连接数管理
 
 | 策略 | 做法 |
 |------|------|
@@ -3532,7 +3413,7 @@ go func() {
 
 ---
 
-### 九、总结对比
+### 八、总结对比
 
 ```mermaid
 flowchart LR
