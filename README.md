@@ -16,6 +16,7 @@
 - [11. Go 认证安全——subtle.ConstantTimeCompare 防时序攻击](#11-go-认证安全防时序攻击)
 - [12. Go 反射——reflect.TypeOf、reflect.Ptr 与 reflect.New 动态创建实例](#12-go-反射reflecttypeofreflectptr-与-reflectnew-动态创建实例)
 - [13. PKCS#8 与 Ed25519 详解](#13-pkcs8-与-ed25519-详解)
+- [14. Go context 的 Key 为什么用空结构体（ctxKey 的作用）](#14-go-context-的-key-为什么用空结构体ctxkey-的作用)
 
 ### 计算机网络相关
 - [1. 什么是代理和反向代理](#1-什么是代理和反向代理)
@@ -3038,6 +3039,112 @@ priv, ok := k.(ed25519.PrivateKey)
 ### 五、一句话总结
 
 这段代码就是一个**解包器**：它把终端里 OpenSSL 生成的带有 PEM 信封的 PKCS#8 盒子拆开，从中安全地提取出用于签发 Access Token 的 Ed25519 私钥。
+
+---
+
+## 14. Go context 的 Key 为什么用空结构体（ctxKey 的作用）
+
+#### 🔑 核心问题
+
+下面这段代码中，`ctxKey` 的作用是什么？
+
+```go
+package caller
+
+import "context"
+
+// Caller 调用方身份
+type Caller struct {
+	Name     string // 服务名，如 agently（仅用于日志）
+	Audience string // 该服务对应的 Access Token 受众（aud）
+}
+
+type ctxKey struct{}
+
+// With 把调用方身份放入 context（由鉴权拦截器调用）
+func With(ctx context.Context, c Caller) context.Context {
+	return context.WithValue(ctx, ctxKey{}, c)
+}
+
+// From 取出调用方身份；不存在时 ok 为 false
+func From(ctx context.Context) (Caller, bool) {
+	c, ok := ctx.Value(ctxKey{}).(Caller)
+	return c, ok && c.Audience != ""
+}
+```
+
+`ctxKey` 的核心作用是：**作为在 context 中存取数据时的"唯一专属钥匙（Key）"，防止不同包之间的数据发生 Key 冲突（覆盖或误读）**。
+
+---
+
+### 一、如果直接用字符串做 Key 会发生什么？（冲突噩梦）
+
+你可能会疑惑：既然要存数据，为什么不直接用字符串 `"caller"` 作为 Key 呢？比如：
+
+```go
+ctx = context.WithValue(ctx, "caller", c)
+```
+
+假设 caller 包里用 `"caller"` 作为 Key 存入了调用方身份；同时项目里引用的另一个第三方包（或自己代码的另一个模块），也恰好用 `"caller"` 作为 Key 存了别的数据（比如前端调用者的 IP 或名字）。
+
+因为 `context` 内部比对 Key 是否相同时，用的是 `==`（值比较），字符串 `"caller" == "caller"` 会成立。
+
+结果就是：**后存入的数据会把前面存入的数据覆盖掉**（或取出了别人的数据），引发极其隐蔽的 Bug。
+
+---
+
+### 二、为什么定义为 `type ctxKey struct{}`？
+
+```go
+type ctxKey struct{}
+```
+
+#### 1. 唯一性（类型安全）
+
+`ctxKey` 是 caller 包内部定义的私有类型。其他任何包（哪怕也叫 `ctxKey`），在 Go 看来都是完全不同的两个类型。因为类型不同，所以永远不会发生 Key 冲突。
+
+#### 2. 零内存开销
+
+`struct{}` 是 Go 里的空结构体，**不占用任何内存空间**。把它作为 Key 存入 context，没有任何内存负担。
+
+#### 3. 不可篡改（防伪造）
+
+外部包无法创建或传入这个 `ctxKey` 类型的实例（因为它是不导出的），彻底封死了外部代码强行向 context 注入或读取此 Key 的可能，非常安全。
+
+---
+
+### 三、结合代码的执行流程
+
+**存数据（With）：**
+
+```go
+func With(ctx context.Context, c Caller) context.Context {
+	// 用 ctxKey{} 这把专属钥匙，把 c 存进 context 的抽屉里
+	return context.WithValue(ctx, ctxKey{}, c)
+}
+```
+
+**取数据（From）：**
+
+```go
+func From(ctx context.Context) (Caller, bool) {
+	// 用同一款式的专属钥匙 ctxKey{}，去抽屉里找数据
+	c, ok := ctx.Value(ctxKey{}).(Caller)
+	return c, ok && c.Audience != ""
+}
+```
+
+> 注意：哪怕每次调用时 `ctxKey{}` 都是新实例，但在 Go 中，相同类型的空结构体的值总是相等的，所以 `ctx.Value(ctxKey{})` 总能精准找到 `With` 存入的那个值。
+
+---
+
+### 四、这是 Go 官方的标准做法
+
+Go 官方团队在各种官方博客和最佳实践中都强调过：
+
+> "不应使用内置类型（如字符串）作为 context 的 Key，以避免不同包之间的冲突。推荐自定义一个不导出的空结构体作为 Key。"
+
+在强大的 Go 生态里，几乎每个合格的框架（如 gRPC、Gin 等）在把业务数据放进 context 时，都是这么写的。这就是标准写法，平时写业务也可以无脑照抄这个模式。
 
 ---
 
