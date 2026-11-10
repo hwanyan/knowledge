@@ -17,6 +17,8 @@
 - [12. Go 反射——reflect.TypeOf、reflect.Ptr 与 reflect.New 动态创建实例](#12-go-反射reflecttypeofreflectptr-与-reflectnew-动态创建实例)
 - [13. PKCS#8 与 Ed25519 详解](#13-pkcs8-与-ed25519-详解)
 - [14. Go context 的 Key 为什么用空结构体（ctxKey 的作用）](#14-go-context-的-key-为什么用空结构体ctxkey-的作用)
+- [15. Go 函数式选项（Functional Options）的使用场景与意义](#15-go-函数式选项functional-options的使用场景与意义)
+- [16. Go 闭包（Closure）及其使用场景与意义](#16-go-闭包closure及其使用场景与意义)
 
 ### 计算机网络相关
 - [1. 什么是代理和反向代理](#1-什么是代理和反向代理)
@@ -3145,6 +3147,265 @@ Go 官方团队在各种官方博客和最佳实践中都强调过：
 > "不应使用内置类型（如字符串）作为 context 的 Key，以避免不同包之间的冲突。推荐自定义一个不导出的空结构体作为 Key。"
 
 在强大的 Go 生态里，几乎每个合格的框架（如 gRPC、Gin 等）在把业务数据放进 context 时，都是这么写的。这就是标准写法，平时写业务也可以无脑照抄这个模式。
+
+---
+
+## 15. Go 函数式选项（Functional Options）的使用场景与意义
+
+#### 🎯 核心场景
+
+用"创建一个 HTTP 服务器"为例，直观对比传统方式的痛点，以及函数式选项的优雅之处。
+
+**场景：初始化一个 `Server`，配置项很多，但通常只改其中几项。** 假设它有 `Host`、`Port`、`Timeout`、`MaxConn` 等一堆配置，且每个配置都有默认值。
+
+---
+
+### 一、传统方式的痛点
+
+#### 痛点 1：直接传结构体（Config Struct）
+
+```go
+type ServerConfig struct {
+	Host    string
+	Port    int
+	Timeout time.Duration
+	MaxConn int
+}
+
+// 调用方必须把不需要的字段也填满，或者传零值
+s := NewServer(ServerConfig{
+	Host: "localhost",
+	Port: 8080,
+	// Timeout 没填，变成 0，可能导致超时逻辑出错
+	// MaxConn 没填，变成 0，可能根本连不上
+})
+```
+
+**问题：** 调用方必须清楚每个字段的默认值是什么，否则填 0 会导致隐蔽的 Bug。
+
+#### 痛点 2：传统多参数
+
+```go
+func NewServer(host string, port int, timeout time.Duration, maxConn int) *Server
+```
+
+**问题：** 参数一多就爆炸，且一旦新增参数，所有调用方代码都要跟着改（破坏兼容性）。
+
+---
+
+### 二、解决方案：函数式选项（Functional Options）
+
+核心思想是：**把配置项变成一个一个的函数，通过闭包来修改内部配置**。
+
+#### 1. 定义 Server 和 Option 类型
+
+```go
+type Server struct {
+	host    string
+	port    int
+	timeout time.Duration
+}
+
+// 核心：定义一个函数类型，它接收配置并修改配置
+type Option func(*Server)
+
+// 配置构造器
+func NewServer(opts ...Option) *Server {
+	// 1. 先设置好所有的默认值！
+	s := &Server{
+		host:    "0.0.0.0",
+		port:    8080,
+		timeout: 30 * time.Second,
+	}
+	// 2. 依次执行传入的配置函数，覆盖默认值
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+```
+
+#### 2. 定义具体的配置函数（返回一个闭包）
+
+```go
+func WithHost(host string) Option {
+	return func(s *Server) {
+		s.host = host
+	}
+}
+
+func WithPort(port int) Option {
+	return func(s *Server) {
+		s.port = port
+	}
+}
+
+func WithTimeout(timeout time.Duration) Option {
+	return func(s *Server) {
+		s.timeout = timeout
+	}
+}
+```
+
+#### 3. 使用方式（极其清晰）
+
+```go
+// 只用默认值
+s1 := NewServer()
+
+// 只改端口
+s2 := NewServer(WithPort(9090))
+
+// 改端口和超时，其他全部走默认
+s3 := NewServer(
+	WithPort(9090),
+	WithTimeout(10 * time.Second),
+)
+```
+
+**效果：** 调用方像在写自然语言一样，按需配置。没传的参数自动使用底层最合理的默认值（比如 30s 超时，而不是 0）。
+
+---
+
+### 三、为什么说这种模式很有意义？
+
+| 优点 | 说明 |
+|------|------|
+| 极其安全 | 调用方不用关心默认值，默认值被安全地封装在 `NewServer` 内部，没有传 0 导致 panic 的风险 |
+| 向后兼容极好 | 未来新增一个 `MaxConn` 配置，只需新增 `WithMaxConn` 函数即可，所有历史调用方代码都不需改动，也不需重新编译 |
+| 自解释性极强 | `NewServer(WithPort(9090), WithTimeout(10))` 比 `NewServer("0.0.0.0", 9090, 10*time.Second, 0)` 可读性好太多，一眼就能看出在配置什么 |
+| 支持动态构建 | 可以把一堆 `Option` 放在切片里，根据环境变量决定是否传入 |
+
+**动态构建示例：**
+
+```go
+opts := []Option{WithPort(8080)}
+if isProd {
+	opts = append(opts, WithTimeout(5*time.Second))
+}
+NewServer(opts...)
+```
+
+---
+
+### 四、适用场景
+
+只要你的组件满足以下两点，就非常适合用函数式选项：
+
+1. 配置项较多，且大部分有合理的默认值。
+
+2. 作为被广泛依赖的公共库/基础组件（比如 gRPC 的 `grpc.Dial`、GORM 的 `gorm.Open`，甚至之前看的 `sop.NewSopClientProxy` 等），需要保证 API 的长久稳定。
+
+---
+
+## 16. Go 闭包（Closure）及其使用场景与意义
+
+#### 🔑 一句话理解
+
+闭包（Closure）用一句话来说就是：**一个函数（内部函数）记住了它出生时所在的外部环境（外部函数的变量），哪怕外部函数已经执行完毕，那些变量依然存活。**
+
+下面用两个例子，从"基础概念"到"实际用途"彻底搞懂它。
+
+---
+
+### 一、例子 1：最经典的"计数器"
+
+假设我们要写一个函数，每次调用它，数字就加 1。
+
+```go
+package main
+
+import "fmt"
+
+// 外部函数：不接收参数，返回一个匿名函数
+func counter() func() int {
+	count := 0 // 外部函数的局部变量
+
+	// 内部函数：它引用了外部的 count 变量
+	return func() int {
+		count++
+		return count
+	}
+}
+
+func main() {
+	c1 := counter()
+	fmt.Println(c1()) // 输出 1
+	fmt.Println(c1()) // 输出 2
+
+	c2 := counter()
+	fmt.Println(c2()) // 输出 1（独立的新计数器）
+}
+```
+
+#### 为什么输出 2 而不是 1？
+
+在普通函数中，`count` 这种局部变量在函数执行完后就会被销毁。
+
+但因为内部函数引用了 `count`，Go 语言发现后，会把 `count` 从**栈（Stack）转移到堆（Heap）**上。
+
+这就导致 `c1` 这个函数死死"抱住"了 `count` 变量，只要 `c1` 还活着，`count` 就不会被销毁，并保留着上一次的值。这就是"闭包"。
+
+而且，`c1` 和 `c2` 的 `count` 是完全隔离的。每次调用 `counter()`，都会生成一个新的、独立的变量环境。
+
+---
+
+### 二、例子 2：实际开发中最常用的场景——封装配置
+
+还记得上一个问题里提到的函数式选项吗？其实它底层用的就是闭包。
+
+假设我们要写一个打招呼的函数，它需要记住是"用中文"还是"用英文"：
+
+```go
+package main
+
+import "fmt"
+
+// 外部函数：接收一个语言配置，返回一个打招呼的函数
+func greeter(lang string) func(name string) string {
+	// 内部函数：记住了外部传入的 lang 变量
+	return func(name string) string {
+		if lang == "zh" {
+			return "你好, " + name
+		}
+		return "Hello, " + name
+	}
+}
+
+func main() {
+	// 生成一个中文打招呼的函数
+	sayHelloInChinese := greeter("zh")
+	// 生成一个英文打招呼的函数
+	sayHelloInEnglish := greeter("en")
+
+	fmt.Println(sayHelloInChinese("小明")) // 输出：你好, 小明
+	fmt.Println(sayHelloInEnglish("Tom"))  // 输出：Hello, Tom
+}
+```
+
+在这里，`greeter` 执行完后，`lang` 变量并没有消失，而是被返回的匿名函数"记"在了脑海里。不管走到哪，只要调用 `sayHelloInChinese`，它就知道要用 `"zh"`。
+
+---
+
+### 三、总结：闭包的三要素
+
+构成一个闭包，必须同时满足三点：
+
+1. 有一个**内部函数**（匿名函数或者具名函数）。
+
+2. 这个内部函数**引用了外部函数的局部变量**（如上面的 `count` 或 `lang`）。
+
+3. 外部函数**把内部函数返回出去**（或者把它当作回调函数传递出去）。
+
+---
+
+### 四、闭包的价值在哪里？
+
+| 价值 | 说明 |
+|------|------|
+| 状态保持 | 不用定义全局变量，也能让函数拥有"记忆"（比如计数器） |
+| 环境隔离 | 每个闭包拥有自己独立的一份外部变量，互不干扰（比如 `c1` 和 `c2`） |
+| 延迟执行/定制化 | 可以在生成函数时注入不同的参数，在真正调用时再使用（比如语言配置、函数式选项） |
 
 ---
 
