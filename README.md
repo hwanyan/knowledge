@@ -53,6 +53,9 @@
 - [16. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#16-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
 - [17. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#17-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
 - [18. Kubernetes 入门：它因何出现、解决了什么问题](#18-kubernetes-入门它因何出现解决了什么问题)
+- [19. 配置 Docker YUM 源的意义与国内镜像源替换](#19-配置-docker-yum-源的意义与国内镜像源替换)
+- [20. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库](#20-docker-hub-是什么为什么自建应用也离不开公共镜像仓库)
+- [21. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）](#21-docker-在真实场景中的使用流程构建-推送-部署)
 
 ### 服务器运维相关
 
@@ -85,6 +88,8 @@
 
 - [1. sudo tee 命令的作用](#1-sudo-tee-命令的作用)
 - [2. 为什么 psql 在 /usr/ 下，而 mysql 在 /usr/local/ 下（FHS 与安装方式）](#2-为什么-psql-在-usr-下而-mysql-在-usrlocal-下fhs-与安装方式)
+- [3. 各系统包管理器对照（yum / dnf / apt / brew / winget / apk）](#3-各系统包管理器对照yum-dnf-apt-brew-winget-apk)
+- [4. 包管理器如何「解决依赖问题」（依赖地狱与依赖树）](#4-包管理器如何解决依赖问题依赖地狱与依赖树)
 
 ### 数据库相关
 
@@ -7709,6 +7714,477 @@ K8s 不是凭空诞生的，而是云计算和微服务演进到一定阶段后�
 
 ---
 
+<a id="19-配置-docker-yum-源的意义与国内镜像源替换"></a>
+
+## 19. 配置 Docker YUM 源的意义与国内镜像源替换
+
+### 问题
+
+在 CentOS 上装 Docker，教程都要求先「配置 Docker YUM 源」，这一步到底在做什么？直接 `yum install docker` 不行吗？命令里的阿里云地址能不能换成腾讯云？
+
+### 解答
+
+**核心结论**：`yum` / `dnf` 只会去**已配置的源**里找包。CentOS / RHEL 官方源里没有 `docker-ce`（红帽主推的是 podman），所以必须先加一条 Docker 官方（或国内镜像站）的仓库定义，包管理器才能装上真正的 Docker 引擎，并顺手把它需要的依赖全部解析装齐。
+
+---
+
+### 一、不配置会发生什么
+
+| 你可能遇到的现象 | 真实原因 |
+|------|------|
+| `No match for argument: docker` | 官方源里根本没有这个包，包名也早就不叫 `docker` 了 |
+| 装上了 `podman` 却不是 Docker | RHEL / CentOS 8+ 的模块化源主推 podman，`docker` 这个名字被它接管 |
+| 装上一个「假 docker」：`podman-docker` | 这个包只提供一个 `/usr/bin/docker` 外壳，真正执行的还是 podman |
+| 装到极老的版本（1.13 时代） | CentOS 7 的 `extras` 源里那个 `docker` 是多年前的遗留包 |
+
+补充一段历史背景，能解释「为什么找不到」：Docker 1.13 之后拆成了 `docker-ce`（社区版）和 `docker-ee`（企业版），包名从 `docker` 改成 `docker-ce`，仓库也从发行版自带源搬到了 Docker 自己的源。**所以 `yum install docker` 失败不是你命令写错，而是这个包从来就不在系统默认源里。**
+
+---
+
+### 二、「配置 YUM 源」到底改了什么
+
+执行完 `yum-config-manager --add-repo <url>`，系统里只多了一个文件：
+
+```bash
+$ ls /etc/yum.repos.d/
+CentOS-Base.repo  CentOS-AppStream.repo  docker-ce.repo
+```
+
+`docker-ce.repo` 的内容大致是：
+
+```ini
+[docker-ce-stable]
+name=Docker CE Stable - $basearch
+baseurl=https://download.docker.com/linux/centos/$releasever/$basearch/stable
+enabled=1
+gpgcheck=1
+gpgkey=https://download.docker.com/linux/centos/gpg
+```
+
+翻译成人话：**「以后要装 docker 相关的东西，去 `baseurl` 这个地址找；顺便用 `gpgkey` 验一下签名，防止被投毒。」**
+
+这个仓库里不止一个包，一整套都在：
+
+| 包名 | 作用 |
+|------|------|
+| `docker-ce` | 守护进程 `dockerd` 本体 |
+| `docker-ce-cli` | `docker` 命令行 |
+| `containerd.io` | 底层容器运行时 |
+| `docker-buildx-plugin` | 多架构镜像构建 |
+| `docker-compose-plugin` | `docker compose` 子命令 |
+
+> 注意 `$releasever` 和 `$basearch` 是两个变量，分别取系统版本号（如 `8`）和架构（如 `x86_64`）。所以同一个 repo 文件在不同机器上会解析出不同的实际地址——这也是为什么从 CentOS 7 换到 8 时源能继续用。
+
+---
+
+### 三、配置源带来的四个实际收益
+
+1. **装到官方正版、最新版**：不用再从第三方 RPM 包里碰运气。
+2. **依赖自动装齐**：`docker-ce` 依赖 `containerd.io`、`container-selinux`、`iptables`、`libcgroup` 等，配好源后一条命令就能全部解析安装；没有源，只能一个个手动下载 RPM，然后在依赖报错里反复试。
+3. **后续升级平滑**：出了安全补丁，`dnf update docker-ce` 一句就够了；没有源只能手动下载新包覆盖，极易出问题。
+4. **换国内镜像站后速度提升明显**：默认源在国外，国内云服务器拉几百 MB 经常几十 KB/s 甚至超时；换成国内镜像站相当于就近取件。
+
+---
+
+### 四、国内镜像源对照与替换方法
+
+| 镜像站 | repo 地址 | 说明 |
+|------|------|------|
+| 阿里云 | `https://mirrors.aliyun.com/docker-ce/linux/centos/docker-ce.repo` | 通用，速度快 |
+| 腾讯云（公网） | `https://mirrors.cloud.tencent.com/docker-ce/linux/centos/docker-ce.repo` | 通用 |
+| 腾讯云（内网） | `https://mirrors.tencentyun.com/docker-ce/linux/centos/` | **仅腾讯云 CVM 内网可达**，不消耗公网带宽，速度最快 |
+| 清华 TUNA | `https://mirrors.tuna.tsinghua.edu.cn/docker-ce/linux/centos/docker-ce.repo` | 教育网友好 |
+| 中科大 | `https://mirrors.ustc.edu.cn/docker-ce/linux/centos/docker-ce.repo` | 教育网友好 |
+
+**方式一：直接把 `--add-repo` 指向镜像站**
+
+```bash
+# 需要 yum-config-manager 命令，它来自 yum-utils（CentOS 7）/ dnf-plugins-core（CentOS 8+）
+sudo dnf install -y dnf-plugins-core
+
+sudo yum-config-manager --add-repo \
+  https://mirrors.cloud.tencent.com/docker-ce/linux/centos/docker-ce.repo
+```
+
+**方式二：先加官方源，再把域名替换成镜像站**
+
+```bash
+sudo yum-config-manager --add-repo https://download.docker.com/linux/centos/docker-ce.repo
+sudo sed -i 's|download.docker.com|mirrors.cloud.tencent.com|g' /etc/yum.repos.d/docker-ce.repo
+```
+
+两种方式等价。**替换完一定要刷新元数据，否则 yum 用的还是旧缓存**：
+
+```bash
+sudo dnf makecache        # CentOS 7 上是 sudo yum makecache
+```
+
+验证是否生效：
+
+```bash
+grep -E '^\[|^baseurl' /etc/yum.repos.d/docker-ce.repo
+dnf repolist | grep docker
+```
+
+> 补充：`--add-repo` 只是「写一个 .repo 文件」，它不校验地址是否可访问。地址写错、镜像站挂了、内网地址在公网机器上用了，都要等到 `makecache` 或 `install` 时才报错——所以别跳过验证这一步。
+
+---
+
+### 五、CentOS 8 特有的坑：源本身先挂了
+
+如果你在 CentOS 8 上执行任何安装命令都报：
+
+```
+Failed to download metadata for repo 'AppStream': Cannot download repomd.xml
+```
+
+**这跟 Docker 一点关系都没有**，是系统源失效了。原因：CentOS Linux 8 已于 2021-12-31 停止维护（EOL），官方 `mirrorlist.centos.org` 早已下线，所有指向它的源都拉不到数据。这个报错经常被误认为「Docker 源没配好」，白白浪费时间。
+
+两条出路：
+
+**① 把源切到归档站 vault（能继续用，但不再有安全更新）**
+
+```bash
+sudo sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/CentOS-*.repo
+sudo sed -i 's|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' /etc/yum.repos.d/CentOS-*.repo
+sudo dnf clean all && sudo dnf makecache
+```
+
+**② 直接迁到 Rocky Linux / AlmaLinux**（CentOS 8 的社区继任者，二进制兼容 RHEL 8，源长期可用）
+
+生产环境建议走第二条：EOL 的系统连安全补丁都没有，越早迁越好。
+
+---
+
+### 六、装完怎么验证
+
+```bash
+sudo dnf install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
+docker version          # Client 和 Server 两段都有输出，说明 dockerd 起来了
+sudo docker run --rm hello-world
+```
+
+`docker version` 只打出 Client 段、Server 段报 `Cannot connect to the Docker daemon`，说明守护进程没起来，先 `systemctl status docker` 和 `journalctl -u docker -n 50` 看原因。
+
+---
+
+### 七、一句话总结
+
+> **「配置 Docker YUM 源」= 给系统的应用商店增加一个 Docker 官方进货渠道。** 做的事件只有一件：在 `/etc/yum.repos.d/` 下写一个 `docker-ce.repo`，告诉 `yum`「以后装 docker 相关的东西去这个地址找」。不做这一步，你要么找不到包，要么装到 podman 或几年前的残缺版本；把地址换成国内镜像站，则是把「跨国海淘」变成「同城闪送」。
+
+---
+
+<a id="20-docker-hub-是什么为什么自建应用也离不开公共镜像仓库"></a>
+
+## 20. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库
+
+### 问题
+
+Docker Hub 是什么？我要做的是自己的应用，为什么还要依赖这个公共仓库？拉取为什么慢，`/etc/docker/daemon.json` 里那串 `registry-mirrors` 到底在干什么？
+
+### 解答
+
+**核心结论**：Docker Hub 是 Docker 官方运营的公共镜像仓库（registry），地位相当于「镜像界的 GitHub + npm」。你做自己的镜像时，`Dockerfile` 第一行 `FROM` 的那个基础镜像，几乎一定来自某个公共仓库——**你不是从零造轮子，而是基于别人已经造好的地基盖楼**。
+
+---
+
+### 一、Docker Hub 的定位与镜像的完整名字
+
+一个镜像的完整标识由四段组成，平时我们只写最后一段是因为其余都有默认值：
+
+| 段位 | 含义 | 默认值 | 例子 |
+|------|------|------|------|
+| registry | 仓库服务器域名 | `docker.io` | `ccr.ccs.tencentyun.com` |
+| namespace | 命名空间（组织/用户） | `library`（官方镜像） | `nucur` |
+| repository | 仓库名 | 无 | `nucur` |
+| tag / digest | 版本标签 / 内容摘要 | `latest` | `v1.0`、`sha256:abc...` |
+
+所以这几条命令**完全等价**：
+
+```bash
+docker pull nginx:1.27
+docker pull library/nginx:1.27
+docker pull docker.io/library/nginx:1.27
+```
+
+`library/` 下是 Docker 官方维护、经过审核的基础镜像（`nginx`、`redis`、`python`、`golang`…）；其他都是第三方或个人上传的，质量参差不齐，**用之前要看清是不是官方镜像**。
+
+**tag 与 digest 的区别**很关键：
+
+- **tag 是可变的**。`nginx:latest` 不代表「最新版」，只代表「构建时没指定 tag，于是默认塞了个 latest」。作者随时可以往同一个 tag 推新内容。
+- **digest 是不可变的**。`nginx@sha256:...` 精确锁定某一份二进制内容，永远指向同一个东西。
+
+> 生产环境要可回滚、可复现，靠的是 tag 规范和 digest，而不是 `latest`。
+
+---
+
+### 二、为什么「自建应用」绕不开公共仓库
+
+你自己写的代码可能只有几百 KB，但它跑起来还需要：语言运行时、系统库、CA 根证书、时区数据、shell 工具……这些加起来动辄几百 MB。没有 Docker Hub，你得自己从零准备这些东西。
+
+所以任何 `Dockerfile` 的第一行必然是 `FROM`：
+
+```dockerfile
+# 从 Docker Hub 拉一个自带 Go 1.22 环境的 Linux 作为「地基」
+FROM golang:1.22-alpine
+
+COPY . /app
+WORKDIR /app
+RUN CGO_ENABLED=0 go build -o /app/server .
+
+# 换个更干净的地基承载最终产物
+FROM gcr.io/distroless/static
+COPY --from=0 /app/server /server
+ENTRYPOINT ["/server"]
+```
+
+基础镜像的三种常见来源：
+
+| 类型 | 例子 | 适用场景 |
+|------|------|------|
+| 语言运行时镜像 | `golang:1.22`、`python:3.12`、`node:20` | 直接在容器里编译/解释执行 |
+| 精简发行版 | `alpine`、`debian:12-slim`、`ubuntu:24.04` | 需要包管理器、需要 shell 调试 |
+| 极致精简 | `distroless/*`、`scratch` | 只放静态编译的二进制，体积最小、攻击面最小 |
+
+> `FROM scratch` 是唯一真正「零依赖」的写法——它表示从一张白纸开始，因此容器里只能有一个**静态编译**的二进制（Go 需要 `CGO_ENABLED=0`）。这也是 Go 服务做镜像瘦身最常用的终点。
+
+**结论**：即使你打包的是私有应用，构建它用的「原材料」依然来自公共仓库。私有仓库解决的是「我的成品镜像放哪」，不解决「我的地基从哪来」。
+
+---
+
+### 三、为什么慢，以及四种解法
+
+慢的根源很简单：`docker.io` 的服务器在国外，`docker pull` 或 `docker build`（它的第一步也是 pull 基础镜像）要跨洋拉几百 MB，既慢又容易中断。
+
+| 解法 | 做法 | 适用场景 |
+|------|------|------|
+| 镜像加速器 | `daemon.json` 配 `registry-mirrors` | 个人开发机、单台云服务器，最省事 |
+| 内网仓库 | 把基础镜像 push 到云厂商的内网仓库，从内网拉 | 企业 CI，构建机与仓库同地域 |
+| 代理缓存（pull-through cache） | 用 `registry:2` 起一个代理模式的 registry | 团队共用一台缓存节点 |
+| 完全离线 | 内网仓库镜像一份基础镜像，`FROM` 指向它 | 内网隔离环境 |
+
+**加速器的真实原理**：它不是「另一份镜像」，而是**一个反向代理 + 本地缓存**。第一次请求某个层时它回源到 Docker Hub 拉取并缓存，第二次起直接命中缓存。所以「首次未缓存的镜像依然慢」是正常现象。
+
+**加速器的作用范围也有限**：`registry-mirrors` 只对 `docker.io` 生效。`ghcr.io`、`quay.io`、`gcr.io`、云厂商的私有 registry 都不受影响——这也是很多人「配了加速器还是慢」的原因（他们的 `FROM` 指向的是 `gcr.io/distroless/...`）。
+
+> 现实提醒：2024 年年中前后，多家高校和厂商的公共镜像加速服务陆续收紧或停止对公众开放，配置前先确认地址当前可用；有条件的话，自建 proxy 缓存比依赖公共服务更稳。
+
+另外，Docker Hub 对**匿名拉取按 IP 限流**（登录后额度更高），CI 里高频构建时容易撞上：
+
+```
+toomanyrequests: You have reached your pull rate limit.
+```
+
+处理办法：CI 里 `docker login` 用只读账号，或者干脆把基础镜像同步进自己的仓库。
+
+---
+
+### 四、daemon.json 常用配置一览
+
+```json
+{
+  "registry-mirrors": [
+    "https://<你的加速器地址>.mirror.aliyuncs.com"
+  ],
+  "insecure-registries": ["192.168.1.10:5000"],
+  "data-root": "/data/docker",
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "exec-opts": ["native.cgroupdriver=systemd"],
+  "live-restore": true
+}
+```
+
+| 配置项 | 作用 |
+|------|------|
+| `registry-mirrors` | Docker Hub 加速器列表，按顺序尝试 |
+| `insecure-registries` | 允许用 HTTP / 自签证书访问的私有仓库（自建 `registry:2` 默认是 HTTP，必须加） |
+| `data-root` | 镜像和容器的存储目录，默认 `/var/lib/docker`，磁盘吃紧时迁到大盘 |
+| `log-opts` | 限制单个容器日志大小，防止日志把磁盘写满（对应《磁盘写满的排查流程与应急处理》那篇的预防措施） |
+| `live-restore` | `dockerd` 重启时保持容器继续运行 |
+| `exec-opts` | cgroup driver，与 Kubernetes 要求保持一致 |
+
+三个实操要点：
+
+1. **JSON 不能写注释**，写 `//` 会导致 `dockerd` 启动失败。
+2. 改完不是重装服务，而是重新加载配置：`sudo systemctl reload docker`（大部分配置项支持热加载，如 `registry-mirrors`、`insecure-registries`）；网络、存储驱动这类改动必须 `sudo systemctl restart docker`，**重启会杀掉所有容器**。
+3. 配置错了会直接导致 Docker 起不来，用 `sudo dockerd --validate --config-file=/etc/docker/daemon.json` 先验证语法。
+
+---
+
+### 五、一句话总结
+
+> **Docker Hub = 存放现成环境的公共仓库，你的镜像 = 公共基础镜像 + 你的代码。** `FROM` 那一行就是你向公共仓库「进货」的动作，绕不开也不用绕。配 `registry-mirrors` 只是把「跨国海淘」变成「国内保税仓发货」——它加速的是进货速度，不改变「你必须依赖地基」这个事实。
+
+---
+
+<a id="21-docker-在真实场景中的使用流程构建-推送-部署"></a>
+
+## 21. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）
+
+### 问题
+
+自己项目的镜像要发布，是不是必须去 Docker Hub 注册账号、建仓库、再 push？真实项目里 Docker 到底是怎么用的？
+
+### 解答
+
+**核心结论**：发布需要一个 registry（镜像仓库），但 **Docker Hub 只是其中最省事的练手选择**。国内企业基本不用它，而是用云厂商的容器镜像服务（腾讯云 TCR、阿里云 ACR）或自建 Harbor。真实的用法是一条固定流水线：**开发写代码 → CI 构建镜像 → 推送到仓库 → 目标环境拉取运行 → 规模化后交给 Kubernetes**。
+
+---
+
+### 一、四种镜像仓库怎么选
+
+| 类型 | 代表 | 权限 | 速度 | 适用场景 |
+|------|------|------|------|------|
+| 公共仓库 | Docker Hub | 公开为主，私有仓有限额 | 国内慢 | 开源项目、个人练手 |
+| 云厂商镜像服务 | 腾讯云 TCR / 阿里云 ACR | 私有命名空间 + 细粒度授权 | 同地域走内网，极快 | **企业生产环境最常见** |
+| 自建仓库 | Harbor | 完全自主（RBAC、复制、扫描、保留策略） | 取决于机房 | 金融、政企、内网隔离 |
+| 极简自建 | `registry:2` | 无鉴权 | 本地 | 学习、临时验证 |
+
+一句话选择：**练手用 Docker Hub，上线用云厂商，合规要求高用 Harbor。**
+
+---
+
+### 二、镜像全名怎么读
+
+```bash
+ccr.ccs.tencentyun.com/nucur/nucur:v1.0
+└──────┬───────────┘ └──┬─┘ └─┬─┘ └┬┘
+     registry 域名    命名空间  仓库名  tag
+```
+
+这解释了新手最常踩的坑：**`docker push` 之前必须先 `docker tag` 成带 registry 域名的全名**。如果你本地镜像叫 `nucur:v1.0` 就直接 push，Docker 会默认推到 `docker.io/<你的用户名>/nucur:v1.0`——轻则 404，重则真的把私有代码推到了公共仓库。
+
+---
+
+### 三、本地手动发布的四步
+
+```bash
+# ① 构建（-t 指定本地名字）
+docker build -t nucur:v1.0 .
+
+# ② 打上仓库全名的标签（本质是给同一个镜像 ID 增加一个别名，不复制数据）
+docker tag nucur:v1.0 ccr.ccs.tencentyun.com/nucur/nucur:v1.0
+
+# ③ 登录仓库（凭证写入 ~/.docker/config.json）
+docker login ccr.ccs.tencentyun.com -u <用户名>
+
+# ④ 推送
+docker push ccr.ccs.tencentyun.com/nucur/nucur:v1.0
+```
+
+关于凭证，有两个必须知道的事实：
+
+- `~/.docker/config.json` 里的 `auth` 字段是 **base64 编码，不是加密**。谁拿到这个文件就等于拿到了仓库权限。
+- 所以 CI 里要用凭据注入（Jenkins 的 `withCredentials`、GitLab 的 CI Variable），**不要把这份文件抄来抄去，更不要提交进 Git**。
+
+---
+
+### 四、真实流水线长什么样
+
+```mermaid
+flowchart LR
+    Dev["👨‍💻 开发者<br/>git push"] --> Git["📦 GitHub / GitLab"]
+    Git -->|webhook 触发| CI["🔧 Jenkins / GitLab CI<br/>docker build"]
+    CI -->|docker push| Reg["🗄️ 镜像仓库<br/>TCR / ACR / Harbor"]
+    Reg -->|docker pull| Prod["🖥️ 生产服务器<br/>docker run / compose up"]
+    Reg -->|image pull| K8s["☸️ Kubernetes<br/>kubectl set image"]
+```
+
+对比「以前」和「现在」：
+
+| 环节 | 没有 Docker 时 | 有 Docker 后 |
+|------|------|------|
+| 交付物 | 源码 + 一份「装环境」文档 | 一个不可变的镜像 |
+| 环境一致性 | 每台机器手工装依赖，经常版本冲突 | 镜像里跑通就一定跑通 |
+| 发布 | 上传 jar / 二进制，重启进程 | push 新 tag，pull 后重启容器 |
+| 回滚 | 找回上一个包 | 换成上一个 tag 重新拉取 |
+
+**Jenkins 的关键片段**（与《Jenkins 安装与后端服务部署流水线配置》那篇配套）：
+
+```groovy
+environment {
+    REGISTRY = "ccr.ccs.tencentyun.com"
+    IMAGE    = "${REGISTRY}/nucur/nucur:${env.GIT_COMMIT.take(8)}"
+}
+stage('Build Image') {
+    sh "docker build -t ${IMAGE} ."
+}
+stage('Push Image') {
+    withCredentials([usernamePassword(credentialsId: 'ccr-cred',
+                                      usernameVariable: 'U', passwordVariable: 'P')]) {
+        sh "echo \$P | docker login ${REGISTRY} -u \$U --password-stdin"
+        sh "docker push ${IMAGE}"
+    }
+}
+```
+
+`--password-stdin` 而不是 `-p 密码`，是为了避免密码出现在 `ps` 的进程列表和 shell 历史里。
+
+**生产端的更新**：
+
+```bash
+docker pull ccr.ccs.tencentyun.com/nucur/nucur:v1.1
+docker stop nucur && docker rm nucur
+docker run -d --name nucur --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v /data/nucur/config:/app/config \
+  ccr.ccs.tencentyun.com/nucur/nucur:v1.1
+```
+
+注意 `-p 127.0.0.1:8080:8080`：只监听回环，公网入口交给 nginx 反代（与《nginx 接管公网入口》那篇的做法一致）。
+
+**K8s 上的更新**则简单到一行：
+
+```bash
+kubectl set image deployment/nucur nucur=ccr.ccs.tencentyun.com/nucur/nucur:v1.1
+kubectl rollout status deployment/nucur
+kubectl rollout undo deployment/nucur     # 出问题一条命令回滚
+```
+
+---
+
+### 五、tag 策略：最容易出事的地方
+
+| 做法 | 评价 |
+|------|------|
+| 所有版本都推 `latest` | ❌ 灾难。`latest` 可变，回滚时你根本不知道该拉哪个版本 |
+| 用语义版本 `v1.2.3` | ✅ 可读性好，适合对外发布 |
+| 用 git commit sha（前 8 位） | ✅ 唯一、可追溯，最适合 CI 自动构建 |
+| 用日期 `20261211-1530` | ✅ 直观，适合频繁发布的内部服务 |
+| 同一个 tag 重复推送 | ❌ 破坏不可变性。K8s 默认 `imagePullPolicy` 可能因此不重新拉取，导致「明明推了新镜像，线上还是旧的」 |
+| 用 `@sha256:` digest 部署 | ✅ 最严格，用于关键生产环境 |
+
+配套的仓库保留策略：只留最近 N 个版本，否则仓库和磁盘都会被历史镜像撑满。
+
+---
+
+### 六、一个高频事故：架构不匹配
+
+在 Apple Silicon（M 系列）Mac 上 `docker build` 出来的镜像是 **arm64**，推到 x86 服务器上跑会直接报：
+
+```
+exec /app: exec format error
+```
+
+解决方式是构建时显式指定平台，或直接用 buildx 产出多架构镜像：
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 \
+  -t ccr.ccs.tencentyun.com/nucur/nucur:v1.0 --push .
+```
+
+不加 `--platform` 时，构建结果跟随构建机架构——这就是「本地能跑、服务器跑不起来」的典型原因。
+
+---
+
+### 七、一句话总结
+
+> **真实场景里 Docker 的分工是：开发负责把应用变成标准化镜像（打包），CI/CD 负责运输镜像（推送/拉取），服务器或 K8s 负责消费镜像（运行）。** 发布确实需要一个仓库，但不是非 Docker Hub 不可——国内绝大多数项目把镜像放在云厂商的私有仓库里，只有开源和个人练手才走公共 Hub。这也是「云原生」最底层的一块地基：**交付物从「源码 + 文档」变成了「不可变的镜像」**。
+
+---
+
 ## 服务器运维相关
 
 <a id="1-linux-命令行提示符解析"></a>
@@ -13427,6 +13903,275 @@ Debian/Ubuntu 系用 `dpkg -S <path>`。
 > **不是数据库软件规定了自己该住哪里，而是「你用哪种方式装」决定了它住哪里：**  
 > **包管理器安装 → `/usr/`（发行版地盘）；tarball / 源码安装 → `/usr/local/`（管理员地盘）；商业整包 → `/opt/`（厂商地盘）。**  
 > **`psql` 是被 `yum` 请进 `/usr/`，`mysql` 是被 tarball 铺进 `/usr/local/`，仅此而已。**
+
+---
+
+<a id="3-各系统包管理器对照yum-dnf-apt-brew-winget-apk"></a>
+
+## 3. 各系统包管理器对照（yum / dnf / apt / brew / winget / apk）
+
+### 问题
+
+在 CentOS 上装软件用 `yum`，macOS 上是 `brew`，那 Ubuntu 用什么？这些是同一个东西的不同名字吗？
+
+### 解答
+
+**核心结论**：名字不同，内核逻辑完全一致——它们都是**包管理器（package manager）**，负责「从软件源下载软件包 → 自动解析并装齐依赖 → 记录安装状态，方便以后升级和卸载」。
+
+一句话对照：**CentOS / RHEL 用 `yum`（8 起实际是 `dnf`），Ubuntu / Debian 用 `apt`，macOS 用 `brew`，Windows 用 `winget`，Alpine 容器里用 `apk`。**
+
+---
+
+### 一、主流系统对照表
+
+| 操作系统 | 包管理器 | 安装命令 | 源配置位置 |
+|------|------|------|------|
+| CentOS / RHEL 7 | `yum` | `yum install nginx` | `/etc/yum.repos.d/*.repo` |
+| CentOS 8+ / RHEL 8+ / Rocky / Alma | `dnf`（`yum` 是兼容别名） | `dnf install nginx` | `/etc/yum.repos.d/*.repo` |
+| Ubuntu / Debian | `apt`（底层是 `dpkg`） | `apt install nginx` | `/etc/apt/sources.list`、`/etc/apt/sources.list.d/` |
+| macOS | `brew`（Homebrew） | `brew install nginx` | `brew tap` 管理的 formula 仓库 |
+| Windows | `winget` / Chocolatey | `winget install nginx` | 内置源 + 自定义源 |
+| Alpine Linux | `apk` | `apk add nginx` | `/etc/apk/repositories` |
+| Arch Linux | `pacman` | `pacman -S nginx` | `/etc/pacman.d/mirrorlist` |
+| openSUSE | `zypper` | `zypper install nginx` | `/etc/zypp/repos.d/` |
+
+> Alpine 值得单独记一下：它是最常见的容器基础镜像之一（`FROM alpine`）。进了这种容器要装东西，用的是 `apk add`，敲 `yum` / `apt` 都会 `command not found`。
+
+---
+
+### 二、三组最容易搞混的关系
+
+#### 1. yum 与 dnf：同一套 rpm 生态，换了依赖求解器
+
+CentOS 7 用的是 `yum`；从 CentOS 8 开始底层换成了 `dnf`，但为了兼容保留了 `yum` 这个名字：
+
+```bash
+$ ls -l /usr/bin/yum
+lrwxrwxrwx 1 root root 5 /usr/bin/yum -> ./dnf-3
+```
+
+所以在 CentOS 8+ 上敲 `yum install` 和 `dnf install` 是**完全等价**的，走的都是同一份 `/etc/yum.repos.d/*.repo`。
+
+区别只在底层：`dnf` 用 C 写的 libsolv 做依赖求解，比 Python 实现的 yum 快得多，报错也更清楚（能直接告诉你「缺哪个包、可以被哪些包满足」）。yum 本身已停止开发。
+
+#### 2. apt 与 apt-get：一个给人看，一个给脚本用
+
+`apt` 是 2014 年才加入的**面向人的前端**：有进度条、有颜色、会提示「可以升级的包数量」；`apt-get` 是更老的**面向脚本的后端**，输出格式几十年不变。
+
+| 场景 | 用哪个 |
+|------|------|
+| 手敲命令、看进度 | `apt` |
+| 写进 Jenkinsfile / shell 脚本 | `apt-get`（输出稳定，不会有 `WARNING: apt does not have a stable CLI interface`） |
+| 需要 `list`、`search` 这类友好输出 | `apt` |
+
+#### 3. brew 与 yum / apt：根本不在一个层面上
+
+`brew` 不是操作系统的包管理器，它把软件装在自己的前缀里（Intel Mac 是 `/usr/local`，Apple Silicon 是 `/opt/homebrew`），**不接管系统库、不需要 root、不参与系统的依赖关系**。
+
+所以在 macOS 上不存在「用包管理器升级系统组件」这回事：编译器、命令行工具由 `xcode-select --install` 装，系统库归 macOS 自己管。这也是为什么 macOS 上的 Docker 必须跑在虚拟机里（Docker Desktop 或 Colima），而 Linux 上不用——**容器是 Linux 内核特性，macOS 没有这个内核**。
+
+---
+
+### 三、怎么快速判断一台机器该用哪个
+
+拿到任何一台陌生服务器，第一件事不是直接 `install`，而是先看系统身份：
+
+```bash
+cat /etc/os-release
+```
+
+CentOS 8 的输出：
+
+```
+NAME="CentOS Linux"
+VERSION="8"
+ID="centos"
+ID_LIKE="rhel fedora"
+VERSION_ID="8"
+PRETTY_NAME="CentOS Linux 8"
+```
+
+Ubuntu 22.04 的输出：
+
+```
+NAME="Ubuntu"
+VERSION="22.04.4 LTS (Jammy Jellyfish)"
+ID=ubuntu
+ID_LIKE=debian
+VERSION_ID="22.04"
+```
+
+判断规则：
+
+- `ID` / `ID_LIKE` 里出现 `rhel`、`centos`、`fedora` → 用 `dnf`（CentOS 7 用 `yum`）
+- 出现 `debian`、`ubuntu` → 用 `apt`
+- 极简容器里 `cat: /etc/os-release: No such file` → 大概率是 Alpine，用 `apk`
+
+---
+
+### 四、它们共同的六个动作
+
+命令名字不同，语义一一对应：
+
+| 动作 | yum / dnf | apt | brew |
+|------|------|------|------|
+| 刷新软件目录（元数据） | `yum makecache` | `apt update` | `brew update` |
+| 搜索 | `yum search nginx` | `apt search nginx` | `brew search nginx` |
+| 安装 | `yum install -y nginx` | `apt install -y nginx` | `brew install nginx` |
+| 卸载 | `yum remove nginx` | `apt remove nginx` | `brew uninstall nginx` |
+| 查看已装 | `yum list installed` | `apt list --installed` | `brew list` |
+| 清理缓存 | `yum clean all` | `apt clean` | `brew cleanup` |
+
+> **记忆口诀**：`update` 刷新的是**商店的商品目录**（元数据），`upgrade` 才是**把家里已装的东西换成新版**。新手最常犯的错就是以为 `apt update` 会升级软件——它只是去源上重新拉了一份「有哪些包、什么版本」的清单。
+
+---
+
+### 五、一句话总结
+
+> **包管理器 = 软件的「应用商店客户端」。** `yum`/`dnf` 是 CentOS 系的商店，`apt` 是 Debian 系的商店，`brew` 是 macOS 的商店，`apk` 是 Alpine 的商店。名字不同、源格式不同，但做的事完全一样：**看清单、解依赖、装软件、记账，方便你以后升级和卸载。**
+
+---
+
+<a id="4-包管理器如何解决依赖问题依赖地狱与依赖树"></a>
+
+## 4. 包管理器如何「解决依赖问题」（依赖地狱与依赖树）
+
+### 问题
+
+到处都说「包管理器会自动解决依赖问题」，这个「依赖」到底指什么？不解决会怎样？
+
+### 解答
+
+**核心结论**：没有任何一个软件是孤立的。A 要能跑，得先有 B 和 C；B 又要求 D 且版本必须 ≥ x；C 和某个版本的 D 还互相冲突。**手工去凑这套约束关系，就是著名的依赖地狱（dependency hell）**。包管理器的本质，是一个「带约束求解能力的自动安装器」。
+
+---
+
+### 一、依赖到底有几种
+
+| 依赖类型 | 含义 | 举例 |
+|------|------|------|
+| 运行时库依赖 | 程序启动时要 `dlopen` 的动态库 | `nginx` 依赖 `libpcre2-8.so`、`libssl.so.3` |
+| 包级依赖（Requires） | 装 A 之前必须先装 B 这个包 | `docker-ce` 依赖 `containerd.io`、`container-selinux` |
+| 版本区间约束 | 不是「有就行」，而是「版本要落在区间内」 | `requires: containerd.io >= 1.6.24` |
+| 虚拟提供（Provides） | 依赖的是「能力」，多个包都能满足 | `nginx` 提供 `webserver`，`httpd` 也提供 `webserver` |
+| 冲突（Conflicts） | 两个包不能共存 | 两个包都要占用 `/usr/bin/docker` |
+| 文件级依赖 | 按具体文件路径依赖 | `requires: /usr/sbin/useradd`（由 `shadow-utils` 提供） |
+
+---
+
+### 二、不解决会怎样：三个真实报错
+
+**① 缺动态库（运行时炸）**
+
+```
+error while loading shared libraries: libpcre2-8.so.0: cannot open shared object file: No such file or directory
+```
+
+程序装上了，但一启动就崩——说明**包装到一半，依赖没齐**。
+
+**② 缺包或版本不满足（安装时炸）**
+
+```
+Error: Package: docker-ce-24.0.7-1.el8.x86_64 (docker-ce-stable)
+           Requires: containerd.io >= 1.6.24
+```
+
+**③ 文件冲突（两个包抢同一个文件）**
+
+```
+file /usr/bin/docker from install of podman-docker-3.3.1-9.module_el8.x86_64
+  conflicts with file from package docker-ce-cli-24.0.7-1.el8.x86_64
+```
+
+这三类报错，正是「手工装软件」最常踩的坑，也是包管理器存在的全部理由。
+
+---
+
+### 三、包管理器内部做了哪四步
+
+```mermaid
+flowchart TD
+    A["① 读元数据<br/>从各 repo 拉到包名、版本、依赖关系的清单"] --> B["② 约束求解<br/>在依赖树里找一组同时满足所有版本区间、无冲突的组合"]
+    B --> C["③ 拓扑排序<br/>被依赖的排前面：先装库，再装程序"]
+    C --> D["④ 事务执行<br/>按顺序装包，任何一步失败则整体回滚"]
+```
+
+关键在于第 2 步：这不是「顺着链条一个个装」那么简单，而是**在多个候选版本里做组合搜索**。比如装 `nginx` 时，它同时依赖 `pcre2 >= 10.0` 和 `openssl-libs >= 1.1.1`，而系统上已装的另一个包又要求 `openssl-libs < 3.0`——求解器要同时满足这三条约束，实在无解时会明确告诉你「冲突发生在哪两个包之间」，而不是装到一半莫名其妙失败。
+
+第 4 步的「事务」也是很多人忽略的：`dnf` / `yum` / `apt` 都支持失败了整体回滚，所以不会留下「装了一半」的残缺系统。反过来，**手动 `rpm -ivh` 就没有这层保护**——它是「一个个塞进去」，中间失败就停在半路。
+
+---
+
+### 四、用「攒机」和「点外卖」理解依赖
+
+**攒机版**：你想装一台顶配游戏主机（软件 A），实际需要显卡 B、水冷 C；而显卡 B 必须插在支持 PCIe 5.0 的主板 D 上，还要 1000W 电源 E 才带得动；水冷 C 的扣具又必须兼容主板 D。
+
+- **没有包管理器**：你去电脑城买回 A，发现缺 B、C；跑一趟买 B，发现主板插槽不对，得换 D；换了 D 发现原电源功率不够，得再买 E；等把 B、D、E 凑齐，老板又告诉你「这款水冷只配旧款主板」。这就是依赖地狱——**为了装一个东西，被迫跑遍全城，还经常撞上型号冲突**。
+- **有包管理器**：你只说一句 `yum install A`，它自己去仓库里把 D、E、B、C 全查一遍，确认彼此兼容，再按「先主板电源、后显卡水冷」的顺序一次性装好。
+
+**外卖版**：点一份「黄焖鸡套餐」，你不需要自己借米饭、借筷子、买葱姜蒜、调酱料——**后厨把主料、配料、餐具全部打包好一起送来**。包管理器做的事，就是把这堆「隐藏条件」自己消化掉。
+
+---
+
+### 五、自己动手看依赖关系
+
+排查问题时不靠猜，这几条命令能直接把依赖树打出来：
+
+```bash
+# CentOS 7：列出 nginx 依赖了谁、分别由谁提供
+yum deplist nginx
+
+# CentOS 8+：查某个包声明了哪些依赖
+dnf repoquery --requires nginx
+# 连「谁来满足它」一起解析
+dnf repoquery --requires --resolve nginx
+
+# 谁提供了某个「能力」（虚拟依赖）
+dnf repoquery --whatprovides webserver
+
+# 直接查一个还没安装的 rpm 包要求什么
+rpm -qpR ./docker-ce-24.0.7-1.el8.x86_64.rpm
+
+# 反查某个文件属于哪个包（报缺库时最好用）
+rpm -qf /usr/lib64/libpcre2-8.so.0
+
+# Ubuntu：同理
+apt-cache depends nginx
+apt-file search libpcre2-8.so.0
+
+# 二进制实际链接了哪些库（运行时视角）
+ldd $(which nginx)
+```
+
+---
+
+### 六、报错怎么读，以及两个不要乱用的参数
+
+**① 「no providers」类报错**
+
+```
+Error: Package X requires Y, but none of the providers can be installed
+```
+
+看着像「依赖缺失」，实际上是**你的软件源里根本没有 Y 这个包**（多半是没配某个 repo，或者该 repo 里没有对应版本）。先 `dnf repoquery Y` 确认包存不存在，再回头检查源配置——这正是必须「配置 Docker YUM 源」才能装 `docker-ce` 的原因。
+
+**② `--skip-broken`**
+
+跳过装不上的包继续装其余部分。适合「只想快速装一堆东西、某个包装不上先不管」的应急场景，但在生产环境会把一个**依赖不全的残缺系统**留在机器上。
+
+**③ `--nogpgcheck`**
+
+关掉签名校验。等于放弃了「这个包确实来自官方」的保证，除非你在离线内网自建源并自己签名，否则不要用。
+
+**④ `rpm -ivh --nodeps`**
+
+强行忽略依赖安装。装完看着成功，运行时大概率 `cannot open shared object file`。这等于把包管理器辛苦算出来的约束全部丢掉。
+
+---
+
+### 七、一句话总结
+
+> **「解决依赖」= 查漏补缺 + 自动拼图。** 包管理器先读一份「谁依赖谁、谁和谁冲突」的完整关系网，再做约束求解找到一组兼容组合，最后按拓扑顺序一次性装完、失败整体回滚。所以你要关心的只有**「我要什么应用」**，而不必操心**「它底层还需要什么」**——这中间的全部麻烦，就是包管理器替你吃掉的那口「依赖地狱」。
 
 ---
 
