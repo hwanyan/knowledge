@@ -56,6 +56,13 @@
 - [19. 配置 Docker YUM 源的意义与国内镜像源替换](#19-配置-docker-yum-源的意义与国内镜像源替换)
 - [20. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库](#20-docker-hub-是什么为什么自建应用也离不开公共镜像仓库)
 - [21. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）](#21-docker-在真实场景中的使用流程构建-推送-部署)
+- [22. Dockerfile 是什么：从「装修清单」理解镜像构建](#22-dockerfile-是什么从装修清单理解镜像构建)
+- [23. Dockerfile 指令速查与六组格式陷阱](#23-dockerfile-指令速查与六组格式陷阱)
+- [24. WORKDIR 与容器内路径：`/app`、`/out/hello` 到底落在哪](#24-workdir-与容器内路径appouthello-到底落在哪)
+- [25. 层与构建缓存：为什么要把 go.mod 单独先拷](#25-层与构建缓存为什么要把-gomod-单独先拷)
+- [26. `docker build -t hello .` 逐字拆解：构建上下文与 .dockerignore](#26-docker-build-t-hello-逐字拆解构建上下文与-dockerignore)
+- [27. 多阶段构建：从 800MB 瘦到 10MB](#27-多阶段构建从-800mb-瘦到-10mb)
+- [28. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数](#28-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数)
 
 ### 服务器运维相关
 
@@ -8182,6 +8189,1022 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 ### 七、一句话总结
 
 > **真实场景里 Docker 的分工是：开发负责把应用变成标准化镜像（打包），CI/CD 负责运输镜像（推送/拉取），服务器或 K8s 负责消费镜像（运行）。** 发布确实需要一个仓库，但不是非 Docker Hub 不可——国内绝大多数项目把镜像放在云厂商的私有仓库里，只有开源和个人练手才走公共 Hub。这也是「云原生」最底层的一块地基：**交付物从「源码 + 文档」变成了「不可变的镜像」**。
+
+---
+
+<a id="22-dockerfile-是什么从装修清单理解镜像构建"></a>
+
+## 22. Dockerfile 是什么：从「装修清单」理解镜像构建
+
+### 问题
+
+Dockerfile 到底在做什么？`docker build` 执行它的时候，背后发生了什么？
+
+### 解答
+
+**核心结论**：Dockerfile 是一份**装修清单**。`FROM` 挑一套毛坯房，中间每条指令往房里加一样东西，`docker build` 按顺序施工，**每做完一步就把这一步造成的文件变化拍成一张只读快照（层）**，最后得到的镜像是可以反复复制的成品房模板。
+
+| 类比 | Docker 概念 | 关键性质 |
+|------|------|------|
+| 毛坯房 | 基础镜像（`FROM`） | 已装好系统和部分软件，是施工起点 |
+| 施工步骤 | 每条指令 | 拷文件、装依赖、改配置 |
+| 每一步的施工快照 | 层（Layer） | 只读，可被后续步骤与后续构建复用 |
+| 成品房模板 | 镜像（Image） | 只读、不可变 |
+| 按模板开出来的房间 | 容器（Container） | 可运行、可写、可开任意多间 |
+
+---
+
+### 一、最小可用的 Dockerfile
+
+假设目录里只有一个 `main.go`：
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("hello")
+}
+```
+
+```dockerfile
+FROM golang:1.25-alpine
+COPY main.go /main.go
+CMD ["go", "run", "/main.go"]
+```
+
+三条指令各自做了什么：
+
+| 指令 | 语法含义 | 构建时真正发生的事 |
+|------|------|------|
+| `FROM golang:1.25-alpine` | 以这个镜像为起点 | 从仓库拉取镜像（一个很小的 Linux + Go 工具链），作为第 0 层；本地已有则直接复用 |
+| `COPY main.go /main.go` | 把宿主机文件拷进镜像 | 新增一层，这一层的内容只有 `/main.go` 一个文件 |
+| `CMD ["go","run","/main.go"]` | 容器启动时默认执行什么 | **构建时完全不执行**，只是往镜像元数据里写一条记录 |
+
+构建与运行：
+
+```bash
+docker build -t hello .    # 按 Dockerfile 造镜像并命名为 hello；末尾的 . 是构建上下文
+docker run hello           # 用镜像开一个容器，执行 CMD，打印 hello
+```
+
+---
+
+### 二、RUN 与 CMD 的区别（最容易混的一对）
+
+| 指令 | 执行时机 | 结果去哪 |
+|------|------|------|
+| `RUN` | **构建镜像时**，只执行一次 | 结果被固化进镜像层，成为镜像的一部分 |
+| `CMD` / `ENTRYPOINT` | **启动容器时**，每次运行都执行 | 只是镜像里的一条元数据，不影响镜像体积 |
+
+所以同一个动作写成 `RUN go run main.go` 毫无意义——构建时跑一遍打印完就结束了，镜像里什么都没留下；写成 `CMD ["go","run","main.go"]` 才是每次启动都跑。
+
+---
+
+### 三、从「能跑」到「生产可用」：加 WORKDIR 和 RUN
+
+```dockerfile
+FROM golang:1.25-alpine
+WORKDIR /app
+COPY main.go .
+RUN go build -o hello main.go
+CMD ["./hello"]
+```
+
+| 指令 | 作用 |
+|------|------|
+| `WORKDIR /app` | 相当于容器内执行 `mkdir -p /app && cd /app`，之后的 `COPY` / `RUN` / `CMD` 都在这个目录下 |
+| `COPY main.go .` | 目标是 `.`，即当前工作目录 `/app`，文件最终落在 `/app/main.go` |
+| `RUN go build -o hello main.go` | 构建时真的编译一次，产物 `/app/hello` 作为新的一层存进镜像 |
+| `CMD ["./hello"]` | 启动时直接运行二进制，不再编译 |
+
+和上一步的差别，是**把重活从运行期挪到了构建期**：构建时编译一次，之后每次启动都是毫秒级直接执行二进制。这也是容器能秒级启动的根本原因——启动阶段不做安装、不做编译。
+
+---
+
+### 四、镜像与容器的关系
+
+- 镜像是**只读模板**，容器是它**跑起来的实例**，一个镜像可以开任意多个容器。
+- 容器启动后在镜像之上叠一层**可写层**，这一层的改动随容器删除而消失（要持久化必须用 Volume）。
+- `docker run` 从不修改镜像本身——所以「删掉容器再重建」是安全操作，前提是数据不在可写层里。
+
+---
+
+### 五、一句话总结
+
+> **Dockerfile = 装修清单，`docker build` = 按清单施工并逐步拍照存档，镜像 = 装好的成品房模板，容器 = 按模板开出来的房间。** 记住两条主轴就不会迷路：**`FROM` 决定地基；`RUN` 在构建期干活，`CMD`/`ENTRYPOINT` 在运行期干活。**
+
+---
+
+<a id="23-dockerfile-指令速查与六组格式陷阱"></a>
+
+## 23. Dockerfile 指令速查与六组格式陷阱
+
+### 问题
+
+Dockerfile 常用指令有哪些？哪些写法看着差不多、行为却完全不同？
+
+### 解答
+
+**核心结论**：真正高频的只有十几个指令，踩坑基本集中在三类——**格式（exec / shell）**、**同名不同物（COPY 与 ADD、ENV 与 ARG）**、**只是元数据（EXPOSE、LABEL、VOLUME）**。
+
+---
+
+### 一、常用指令速查表
+
+| 指令 | 语法 | 作用 | 关键细节 |
+|------|------|------|------|
+| `FROM` | `FROM img[:tag] [AS name]` | 指定基础镜像 | 必须是第一条（`ARG` 可前置）；`AS name` 给阶段命名，供 `COPY --from` 引用 |
+| `WORKDIR` | `WORKDIR /path` | 设置工作目录 | 目录不存在自动创建；可用相对路径叠加；影响后续 `COPY`/`RUN`/`CMD` |
+| `COPY` | `COPY src... dest` | 拷贝文件进镜像 | 源只能是**构建上下文内**的路径；支持 `--from=`、`--chown=` |
+| `ADD` | `ADD src dest` | 拷贝（附带解压/下载） | 会自动解压本地 tar、支持 URL；**除确实需要解压外一律用 `COPY`** |
+| `RUN` | `RUN cmd` | 构建期执行命令 | 每条一层；多条命令用 `&&` 合并，并在**同一层内**清理 |
+| `ENV` | `ENV K=V` | 设置环境变量 | **持久写入镜像**，构建期与运行期都可见 |
+| `ARG` | `ARG K[=v]` | 构建参数 | 只在构建期可见，`--build-arg` 传入；**会留在构建历史里** |
+| `EXPOSE` | `EXPOSE 8080` | 声明端口 | 不真的开放端口，只是元数据（`-P` 随机映射时才用到） |
+| `CMD` | `CMD ["a","b"]` | 默认启动命令 | 会被 `docker run` 后面的参数**整体覆盖** |
+| `ENTRYPOINT` | `ENTRYPOINT ["a"]` | 固定入口 | `docker run` 的参数会作为它的**参数追加** |
+| `USER` | `USER uid[:gid]` | 切换运行用户 | 影响后续 `RUN` 与容器启动身份 |
+| `HEALTHCHECK` | `HEALTHCHECK CMD ...` | 健康检查 | 可配 `--interval`、`--timeout`、`--retries`、`--start-period` |
+| `VOLUME` | `VOLUME /data` | 声明挂载点 | 声明后该目录的写入不进镜像层 |
+| `LABEL` | `LABEL k=v` | 镜像元数据 | 打版本号、commit、维护者，`docker inspect` 可读 |
+| `SHELL` | `SHELL ["/bin/bash","-c"]` | 改 `RUN` 的默认 shell | 少见，需要 bash 特性时才用 |
+| `STOPSIGNAL` | `STOPSIGNAL SIGQUIT` | 改停止信号 | 默认 `SIGTERM` |
+
+---
+
+### 二、陷阱一：exec 格式与 shell 格式
+
+```dockerfile
+CMD ["/app"]        # exec 格式（JSON 数组，推荐）
+CMD /app            # shell 格式，等价于 CMD ["/bin/sh","-c","/app"]
+```
+
+差别不只是写法：
+
+| 维度 | exec 格式 | shell 格式 |
+|------|------|------|
+| 实际启动的命令 | 直接就是 `/app` | `/bin/sh -c "/app"`，多了层 sh |
+| PID 1 是谁 | 你的程序 | `/bin/sh` |
+| `SIGTERM` 能否到达程序 | 能，`docker stop` 可优雅退出 | **不能**，信号给了 sh，程序收不到，10 秒后被 `SIGKILL` 强杀 |
+| 环境变量展开 | 不展开 | 会展开（如 `CMD echo $HOME`） |
+
+需要变量展开时，正确写法是显式带上 shell：`CMD ["sh","-c","echo $HOME"]`，这样至少你知道 PID 1 是 sh。
+
+---
+
+### 三、陷阱二：COPY 与 ADD
+
+| 维度 | `COPY` | `ADD` |
+|------|------|------|
+| 拷贝文件 | ✅ | ✅ |
+| 自动解压本地 `.tar` / `.tar.gz` | ❌ | ✅ |
+| 支持远程 URL | ❌ | ✅（但不校验、不留缓存，不推荐） |
+| 行为可预测性 | 高 | 低（同名文件可能被意外解压覆盖） |
+
+> 结论：**只用 `COPY`**。真需要解压，显式写 `RUN tar -xzf xxx.tar.gz`，让行为一目了然。
+
+---
+
+### 四、陷阱三：ENV 与 ARG
+
+| 维度 | `ENV` | `ARG` |
+|------|------|------|
+| 生效范围 | 构建期 + 运行期（写进镜像） | 仅构建期 |
+| 传入方式 | 写在 Dockerfile 里 | `docker build --build-arg K=V` |
+| 是否留在镜像里 | 是，`docker inspect` 能看到 | 是，`docker history` 能看到 |
+| 典型用途 | 应用默认配置 | 选择版本、开关构建行为 |
+| 能否给运行期用 | ✅ | ❌ |
+
+正因为两者都**会留在镜像/构建历史里**，所以密码类信息两个都不能用——必须用 BuildKit 的 `--mount=type=secret`（见《BuildKit 高级构建》一篇）。
+
+---
+
+### 五、陷阱四：CMD 与 ENTRYPOINT 的四种组合
+
+| 写法 | `docker run img` | `docker run img foo bar` |
+|------|------|------|
+| 只有 `CMD ["a","b"]` | 执行 `a b` | 执行 `foo bar`（整体覆盖） |
+| 只有 `ENTRYPOINT ["a"]` | 执行 `a` | 执行 `a foo bar`（追加为参数） |
+| `ENTRYPOINT ["a"]` + `CMD ["b"]` | 执行 `a b` | 执行 `a foo bar` |
+| `ENTRYPOINT ["a","b"]` + `CMD ["c"]` | 执行 `a b c` | 执行 `a b foo` |
+
+一句话记：**`CMD` 是「默认值，可被整体替换」，`ENTRYPOINT` 是「固定命令，其余只当参数」。**
+
+---
+
+### 六、陷阱五：EXPOSE 不等于开放端口
+
+`EXPOSE 8080` 只在镜像元数据里记一句「这个应用打算用 8080」。它**不会监听端口、不会绕过防火墙、不会有任何网络效果**。
+
+真正的端口对外，靠运行时的 `-p 8080:8080`（或 `-p 127.0.0.1:8080:8080` 只允许本机访问）。`EXPOSE` 的唯一实际用途是 `docker run -P` 时自动映射，以及给使用者一份「说明书」。
+
+---
+
+### 七、陷阱六：每条 RUN 一层，清理必须在同一层
+
+```dockerfile
+# ❌ 三层：包索引装进去、用完再删，删的只是「引用」，镜像体积不会变小
+RUN apt-get update
+RUN apt-get install -y curl
+RUN rm -rf /var/lib/apt/lists/*
+
+# ✅ 一层：装完立刻在同一层删掉，这一层里根本没有留下索引文件
+RUN apt-get update && apt-get install -y curl \
+    && rm -rf /var/lib/apt/lists/*
+```
+
+原因见《层与构建缓存》一篇：**层是只读叠加的，后一层 `rm` 只是「盖住」前一层的文件，文件本身仍在镜像里。**
+
+---
+
+### 八、标准指令顺序模板
+
+```dockerfile
+FROM golang:1.25-alpine          # 1. 地基
+WORKDIR /src                     # 2. 目录
+COPY go.mod go.sum ./            # 3. 变化少的文件先拷
+RUN go mod download              # 4. 慢操作尽早做完并缓存
+COPY . ./                        # 5. 变化多的源码后拷
+RUN CGO_ENABLED=0 go build ...   # 6. 构建
+ENV / EXPOSE / USER              # 7. 运行时元数据
+ENTRYPOINT ["/app"]              # 8. 启动命令
+```
+
+> **口诀**：**地基 → 目录 → 先拷不变 → 慢活做完 → 再拷常变 → 编译 → 元数据 → 启动命令。** 顺序对了，缓存自然能命中。
+
+---
+
+### 九、一句话总结
+
+> **Dockerfile 只有十几个指令，难点不在「记住语法」，而在「分清时机与副作用」**：`RUN` 是构建期、`CMD`/`ENTRYPOINT` 是运行期；`ENV` 会写进镜像、`ARG` 只活在构建期；`EXPOSE` 只是注释、`-p` 才是真映射；`COPY` 可预测、`ADD` 会偷偷解压。
+
+---
+
+<a id="24-workdir-与容器内路径appouthello-到底落在哪"></a>
+
+## 24. WORKDIR 与容器内路径：`/app`、`/out/hello` 到底落在哪
+
+### 问题
+
+`WORKDIR /app` 创建的 `/app` 是在宿主机上，还是在镜像里？`go build -o /out/hello` 的产物又落在哪？只有 `main.go` 时编译为什么不会失败？
+
+### 解答
+
+**核心结论**：容器内部是一个**独立的、极简的 Linux 文件系统**，`/app`、`/out` 全部只存在于镜像层和容器层里，你的宿主机/Mac 上不会凭空多出这些目录。`WORKDIR` 就是「在这个独立系统里 `cd` 进去」。
+
+---
+
+### 一、容器内部确实就是一个小 Linux
+
+`docker run -it alpine sh` 进去之后你会发现：
+
+| 维度 | 表现 |
+|------|------|
+| 文件系统 | 有自己的 `/`、`/etc`、`/usr`、`/bin`，`ls /` 能看到完整目录树 |
+| 进程空间 | `ps aux` 只能看到容器内的进程，看不到宿主机上跑的其他服务 |
+| 网络空间 | 有自己的虚拟网卡和 IP |
+| 用户体系 | 默认有自己的 root，但即使容器内是 root，也动不了宿主机核心文件 |
+
+它不是虚拟机：**所有容器共享宿主机的同一个 Linux 内核**，靠内核的 Namespace（隔离视图）和 Cgroups（限制资源）「伪装」出一台独立机器的样子。所以它启动是秒级、体积是 MB 级——真正省掉的是一整套操作系统。
+
+---
+
+### 二、WORKDIR 做了什么
+
+```dockerfile
+WORKDIR /app
+```
+
+等价于在容器内执行 `mkdir -p /app && cd /app`，具体影响三件事：
+
+1. 目录不存在则**自动创建**；
+2. 之后所有 `RUN` / `COPY` / `CMD` / `ENTRYPOINT` 的当前目录都在这里；
+3. 可以写相对路径叠加：`WORKDIR /app` 之后再 `WORKDIR data`，得到 `/app/data`。
+
+所以 `COPY main.go .` 里的 `.` 指的就是 `/app`，文件落在 `/app/main.go`。
+
+---
+
+### 三、绝对路径与相对路径：`-o` 到底写去哪
+
+`RUN` 里的路径遵循 Linux 通用规则，和宿主机完全一致：
+
+| 命令（`WORKDIR /src` 前提下） | 产物位置 | 原因 |
+|------|------|------|
+| `go build -o hello .` | `/src/hello` | 相对路径，跟随当前工作目录 |
+| `go build -o out/hello .` | `/src/out/hello` | 相对路径，落在当前目录的 `out` 子目录 |
+| `go build -o /out/hello .` | `/out/hello` | **以 `/` 开头是绝对路径，直接落在容器根目录下** |
+
+很多人会误以为第三种是 `/src/out/hello`，其实不是——**带前导 `/` 就脱离了 `WORKDIR`**。多阶段构建里作者故意写 `/out/hello`，就是为了让产物和源码 `/src` 彻底分离，第二阶段拷贝时路径短、不易搞混。
+
+> 如果输出目录不存在，`go build` 会直接报错。多阶段构建里更稳的写法是先 `RUN mkdir -p /out`，或者干脆输出到已存在的 `WORKDIR` 下。
+
+---
+
+### 四、怎么亲眼确认它不在宿主机上
+
+```bash
+# 1. 构建
+docker build -t myapp .
+
+# 2. 进容器看（镜像有 shell 时）
+docker run -it myapp sh
+pwd      # 输出 /app，说明 WORKDIR 生效
+ls       # 能看到 main.go
+
+# 3. 镜像没有 shell 时（distroless），用 cp 把文件捞出来看
+docker create --name tmp myapp
+docker cp tmp:/app/main.go ./main.go.from-image
+docker rm tmp
+```
+
+在宿主机上 `ls /app` 会得到 `No such file or directory`——**这正是容器隔离生效的证据**。
+
+---
+
+### 五、想让宿主机目录「进」容器：挂载
+
+`WORKDIR` 建的是镜像里的目录，构建完就固定了。开发时想改代码不重新 build，用挂载把宿主机目录映射进去：
+
+```bash
+# 把当前目录映射到容器的 /app，改代码立即生效
+docker run --rm -p 5000:5000 -v $(pwd):/app myapp
+
+# 更明确的写法，可加 ro 只读保护
+docker run --rm --mount type=bind,source=$(pwd),target=/app,readonly myapp
+```
+
+注意区别：**`COPY` 是构建期一次性复制（改动需要重新 build），`-v` 是运行期实时映射（改完立即生效）**。所以开发用挂载、生产用 `COPY`。
+
+---
+
+### 六、附：`RUN go build` 编译的是什么？为什么单文件能过、项目过不了
+
+先回答「`RUN go build -o hello main.go` 是不是在 `/app` 下执行」——**是的**，`WORKDIR /app` 决定了它的工作目录，等价于 `cd /app && go build -o hello main.go`。
+
+再看「只有 `main.go` 会不会编译失败」，取决于两件事：
+
+| 情况 | 结果 | 原因 |
+|------|------|------|
+| 单文件、只用标准库，`go build main.go` | ✅ 成功 | 显式列出 .go 文件时，Go 把它们当作一个独立包编译，**不需要 `go.mod`** |
+| 单文件但 `import "github.com/gin-gonic/gin"` | ❌ 失败 | 没有 `go.mod` / `go.sum`，依赖无从解析，也没执行过 `go mod download` |
+| 有 `go.mod`，但只 `COPY main.go` | ❌ 失败 | 业务代码在别的包里（如 `myproject/utils`），这些文件没被拷进镜像 |
+| 用 `go build .` 或 `go build ./cmd/server` | ❌ 失败（无 go.mod 时） | 按包路径构建必须在 module 内，报 `go: cannot find main module` |
+
+**结论**：教学示例之所以「只拷一个 main.go 就能跑」，前提是它单文件、零依赖。真实项目必须走「先拷依赖清单 → 下载依赖 → 再拷全部源码」的顺序，否则 `go build` 必然报找不到包。
+
+---
+
+### 七、一句话总结
+
+> **容器内部有自己真实的根目录 `/`，但那是一个「平行宇宙」——`WORKDIR` 建的 `/app`、`-o /out/hello` 写的 `/out`，全都只在这个宇宙里存在，宿主机上什么都没有。** 记住两条：**带 `/` 的路径脱离 `WORKDIR`；`COPY` 是构建期复制，`-v` 是运行期映射。**
+
+---
+
+<a id="25-层与构建缓存为什么要把-gomod-单独先拷"></a>
+
+## 25. 层与构建缓存：为什么要把 go.mod 单独先拷
+
+### 问题
+
+为什么 Dockerfile 里要单独写一行 `COPY go.mod go.sum ./`？层到底是什么，缓存又是按什么规则失效的？
+
+### 解答
+
+**核心结论**：每条指令生成一层，每层的「指纹」由**指令内容 + 输入文件内容**共同决定。指纹没变，构建时直接复用这一层、不重新执行；指纹变了，**它之后的所有层全部作废**。所以顺序原则只有一句：**不常变的放前面，常变的放后面。**
+
+---
+
+### 一、一次典型的依赖缓存失效
+
+```dockerfile
+COPY go.mod go.sum ./       # 层 A：依赖清单
+RUN go mod download         # 层 B：下载依赖（最慢，几百 MB）
+COPY . .                    # 层 C：全部源码
+RUN go build -o app .       # 层 D：编译
+```
+
+只改了一行业务代码，重新构建时：
+
+```mermaid
+flowchart TD
+    A["层 A：go.mod / go.sum<br/>输入未变 → 命中缓存 ✔"] --> B["层 B：go mod download<br/>输入未变 → 命中缓存 ✔（省掉最慢的一步）"]
+    B --> C["层 C：COPY . .<br/>源码变了 → 缓存失效，重跑"]
+    C --> D["层 D：go build<br/>上游失效 → 必须重跑"]
+```
+
+如果反过来，一上来就 `COPY . .`、再 `go mod download`，那么**任何文件改动都会让依赖下载层失效**，每次构建都重新下载一遍。这就是那一行 `COPY go.mod go.sum ./` 存在的全部意义。
+
+---
+
+### 二、层到底是什么
+
+| 问题 | 答案 |
+|------|------|
+| 一层里存什么 | 这一步执行完后**文件系统相对于上一步的增量**（新增/修改/删除的文件） |
+| 层是只读的吗 | 是。所有层叠加成镜像，容器启动时在最上面再叠一层可写层 |
+| 层会被复用吗 | 会。同一台机器上多次构建、多个镜像之间都可以共享 |
+| 怎么查看 | `docker history <image>` 看每层大小，`docker image inspect` 看层 digest |
+
+**关键推论：层是「盖楼」不是「橡皮擦」。** 你在后一层 `rm` 掉前一层的文件，镜像体积**不会变小**——文件仍在那一层里，只是被上层「遮住」了。这就是：
+
+```dockerfile
+COPY secret.txt /tmp/secret.txt
+RUN rm /tmp/secret.txt
+```
+
+**并不能**把密码从镜像里抹掉的原因：`secret.txt` 完整地留在了 `COPY` 那一层，`docker save` 出来就能提取。密码类内容必须用 `--mount=type=secret` 这种「不落层」的方式注入。
+
+---
+
+### 三、缓存的四条实操规则
+
+| 规则 | 说明 |
+|------|------|
+| 缓存 key 包含输入文件内容 | 改动文件内容（哪怕同名）也会失效；不仅是时间戳 |
+| 失效是「向下传染」的 | 某一层失效，其后所有层必须重建 |
+| `--no-cache` | 完全不用缓存重建，用于验证「从零构建是否还能成功」 |
+| `--cache-from` | 从指定镜像/registry 复用缓存，CI 里跨机器共享缓存的关键 |
+
+配合 BuildKit 的 `--mount=type=cache` 还能再进一步：**即使层缓存失效，下载过的依赖也不必重下**（见《BuildKit 高级构建》一篇）。
+
+---
+
+### 四、怎么判断哪些该放前面
+
+判断标准不是「重要程度」，而是**改动频率**：
+
+| 位置 | 放什么 | 理由 |
+|------|------|------|
+| 最前 | `FROM`、系统级依赖安装 | 几天才变一次 |
+| 中间 | 依赖清单（`go.mod`、`package.json`、`requirements.txt`）+ 安装命令 | 一周变几次 |
+| 靠后 | 业务源码 + 编译 | 每次提交都变 |
+| 最后 | `ENTRYPOINT`、`CMD`、`LABEL` | 基本不变，且改动不影响前面任何层 |
+
+反例（很常见）：先 `COPY . .` 再 `RUN go mod download`，等于把「最慢的一步」绑在了「最易变的东西」后面，缓存形同虚设。
+
+---
+
+### 五、一句话总结
+
+> **层是「只读快照」，缓存是「指纹匹配」——指令和输入文件都没变就复用，一变则其后全废。** 所以 Dockerfile 的顺序铁律是：**不变的先拷、慢的早做、常变的后拷**；也因此 `rm` 删不掉前一层的东西，敏感信息必须用 secret 挂载而不是「先拷后删」。
+
+---
+
+<a id="26-docker-build-t-hello-逐字拆解构建上下文与-dockerignore"></a>
+
+## 26. `docker build -t hello .` 逐字拆解：构建上下文与 .dockerignore
+
+### 问题
+
+`docker build -t hello .` 每一个部分分别是什么意思？末尾那个 `.` 为什么不能省？
+
+### 解答
+
+**核心结论**：这条命令可以读成「**用当前目录作为构建上下文**，产出一个叫 `hello:latest` 的镜像」。**`-t` 决定镜像叫什么，`.` 决定 Docker 能看见哪些文件**——两者缺一个都会让后续操作很难受。
+
+---
+
+### 一、逐段拆解
+
+| 片段 | 含义 | 省略/写错的后果 |
+|------|------|------|
+| `docker` | Docker CLI 客户端 | — |
+| `build` | 子命令：读取 Dockerfile 并构建镜像 | — |
+| `-t hello` | `--tag` 的简写，`名字` 或 `名字:版本` | 镜像只有一串 `IMAGE ID`（如 `a1b2c3d4e5f6`），运行和清理都要手敲 ID |
+| `.` | **构建上下文**：把当前目录作为「可被 Docker 看见」的文件范围 | 报 `unable to prepare context: path "..." not found`，或拷不到预期文件 |
+
+`-t` 的命名规则：
+
+```bash
+docker build -t hello .                        # → hello:latest（自动补 latest）
+docker build -t hello:v1.0.0 .                 # → 指定版本，生产必须这么写
+docker build -t ccr.ccs.tencentyun.com/ns/hello:v1 .   # → 带 registry 全名，可直接 push
+```
+
+`latest` 只是「没写 tag 时的默认值」，**不代表最新版**，随时可能被覆盖，生产环境不要用（见《Docker 在真实场景中的使用流程》一篇）。
+
+---
+
+### 二、末尾的 `.`：构建上下文是什么
+
+构建上下文（build context）= **Docker 在执行 `COPY` / `ADD` 时允许访问的文件范围**。
+
+```bash
+docker build -t hello .          # 上下文 = 当前目录
+docker build -t hello ./backend  # 上下文 = ./backend 子目录
+docker build -t hello -f ../Dockerfile.deploy .   # 上下文仍是当前目录，Dockerfile 在别处
+```
+
+三条规则必须记住：
+
+1. **`COPY` 只能引用上下文内部的路径**。写 `COPY ../config.yaml /app/` 会直接失败：`forbidden path outside the build context`。
+2. **上下文里的文件会被「发送」给构建器**。目录里塞了几百 MB 的 `.git`、`node_modules`，构建会明显变慢（BuildKit 会做增量传输，但首次仍要扫描全部文件）。
+3. **Dockerfile 默认取上下文根目录下的 `Dockerfile`**。放在别处要用 `-f` 指定，但**上下文仍然是 `.`，不是 Dockerfile 所在目录**——这两件事经常被混为一谈。
+
+---
+
+### 三、.dockerignore：给上下文做减法
+
+在项目根目录建 `.dockerignore`，语法和 `.gitignore` 类似：
+
+```text
+.git
+.gitignore
+__pycache__/
+*.pyc
+node_modules/
+dist/
+.env
+*.log
+.idea/
+.vscode/
+```
+
+两个作用，第二个更重要：
+
+| 作用 | 说明 |
+|------|------|
+| 加快构建 | 不把无关文件传给构建器，上下文体积可能从几百 MB 降到几百 KB |
+| **避免泄密** | `.env`、`.git/config`（含 token）、私钥如果进了上下文，一句 `COPY . .` 就永久写进镜像层 |
+
+`.dockerignore` 支持排除中的例外：
+
+```text
+*
+!go.mod
+!go.sum
+!*.go
+```
+
+> 注意 `.git` 被排除后，`go build` 的 VCS 信息会拿不到，需要 `-buildvcs=false` 才不会报错（见《BuildKit 高级构建》一篇）。
+
+---
+
+### 四、完整执行流程
+
+假设目录结构是 `my-project/{main.go, Dockerfile}`，在 `my-project` 下执行 `docker build -t hello .`：
+
+```mermaid
+flowchart TD
+    A["① 收集构建上下文<br/>扫描当前目录，按 .dockerignore 过滤"] --> B["② 读取 Dockerfile<br/>默认取上下文根目录下的 Dockerfile"]
+    B --> C["③ 逐条执行指令<br/>每条生成一层，命中缓存则跳过"]
+    C --> D["④ 组装镜像<br/>把各层叠加，写入本地镜像库"]
+    D --> E["⑤ 打标签<br/>hello:latest"]
+```
+
+验证结果：
+
+```bash
+docker images                 # 能看到 hello:latest 及其 IMAGE ID / SIZE
+docker history hello          # 看每层做了什么、占多大
+docker run --rm hello         # 直接运行
+```
+
+---
+
+### 五、常用构建参数速查
+
+| 参数 | 作用 | 典型场景 |
+|------|------|------|
+| `-t name:tag` | 命名与打标签 | 永远都写 |
+| `-f path/Dockerfile` | 指定 Dockerfile 位置 | 一份代码多个 Dockerfile（dev / prod） |
+| `--build-arg K=V` | 传入 `ARG` 变量 | 选版本、开编译开关（**会留在构建历史里**） |
+| `--secret id=x,src=file` | 传入密钥文件 | 私有 Go 代理、npm token（不落层） |
+| `--no-cache` | 完全不用缓存 | 验证「从零构建」是否仍然成功 |
+| `--target stage` | 只构建到某个阶段 | 只为跑测试或拿编译产物 |
+| `--platform linux/amd64` | 指定目标架构 | 在 M 系列 Mac 上构建给 x86 服务器用的镜像 |
+| `--progress=plain` | 输出完整构建日志 | 排查缓存为何未命中 |
+
+补充：Docker 23 起 `docker build` 默认走 BuildKit，等价于 `docker buildx build`。老版本需要 `DOCKER_BUILDKIT=1` 才能用 `--mount=type=cache` 之类的新语法。
+
+---
+
+### 六、一句话总结
+
+> **`-t` 管名字，`.` 管范围。** 不写 `-t` 就得到一堆无名镜像，不写 `.` 就不知道去哪找文件；而 `.` 代表的范围直接决定了 `COPY` 能拷什么、镜像会不会被塞进无关文件、密钥会不会被误打包——**所以真正该精心维护的是 `.dockerignore`，不是那条 build 命令。**
+
+---
+
+<a id="27-多阶段构建从-800mb-瘦到-10mb"></a>
+
+## 27. 多阶段构建：从 800MB 瘦到 10MB
+
+### 问题
+
+为什么打出来的镜像动辄几百 MB？多阶段构建（multi-stage build）是怎么把编译环境甩掉、只留下一个二进制的？
+
+### 解答
+
+**核心结论**：编译需要一整套工具链（Go 编译器、Node、系统库），运行只需要一个二进制或一堆静态文件。**多阶段构建让「编译」和「运行」各用一个 `FROM`，最终镜像只由最后一个阶段构成，前面阶段的编译器、源码、依赖全被丢弃。**
+
+---
+
+### 一、单阶段的问题
+
+```dockerfile
+FROM golang:1.25-alpine
+WORKDIR /src
+COPY . .
+RUN go build -o hello .
+CMD ["./hello"]
+```
+
+产出的镜像里有一份完整的 Go 工具链（约 250MB+）、全部源码、所有中间产物。而运行时真正需要的，只有那个几百 KB 的 `hello`。
+
+| 单阶段镜像里有什么 | 需要吗 |
+|------|------|
+| 你的二进制 | ✅ 需要 |
+| Go 编译器与标准库 | ❌ 运行不需要 |
+| 全部源码 | ❌ 反而增加泄密风险 |
+| 构建缓存与中间文件 | ❌ |
+
+---
+
+### 二、两个 FROM：分别负责编译和运行
+
+```dockerfile
+# 阶段一：编译（体积大，用完即弃）
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -o /out/hello .
+
+# 阶段二：运行（体积小）
+FROM gcr.io/distroless/static-debian12
+COPY --from=build /out/hello /hello
+CMD ["/hello"]
+```
+
+两条新语法：
+
+| 语法 | 含义 |
+|------|------|
+| `AS build` | 给这个阶段命名，供后续阶段引用 |
+| `COPY --from=build <源> <目标>` | 从名为 `build` 的阶段里取文件，而不是从构建上下文取 |
+
+**最终镜像只由最后一个 `FROM` 及其之后的指令构成。** 第一个阶段的 Go 编译器、源码、`/src` 目录全部不进最终镜像——这不是「删掉」，而是**从一开始就不参与组装**。
+
+第二个阶段用 `FROM alpine` 而不是 distroless 也可以，只是多几十 MB：
+
+```dockerfile
+FROM alpine:3.20
+RUN apk --no-cache add ca-certificates tzdata
+WORKDIR /app
+COPY --from=build /out/hello .
+EXPOSE 8080
+CMD ["./hello"]
+```
+
+目录结构对比一目了然：
+
+```text
+单阶段镜像                    多阶段镜像
+├── /src/                    ├── /hello
+│   ├── main.go              └── (CA 证书、时区数据)
+│   ├── hello
+│   └── (整个 Go 工具链)
+└── 约 800MB                 约 10MB
+```
+
+---
+
+### 三、distroless：只剩「能跑程序」的最小底座
+
+`gcr.io/distroless/static-debian12` 是 Google 维护的极简运行时镜像，主打「三无」：
+
+| 没有 | 后果 |
+|------|------|
+| 没有 shell | 无法 `docker exec -it <容器> sh` 进去排查，只能靠日志和监控 |
+| 没有包管理器 | 容器内无法装任何软件，杜绝「运行时临时补东西」 |
+| 没有常用命令 | `ls`、`curl` 都不存在 |
+
+换来的是三件事：**体积约 2MB**、**攻击面极窄**（打进去也执行不了命令）、**启动极快**。
+
+`static-debian12` 这个后缀意味着它只保留了运行**静态链接二进制**所需的极底层内容，同时**自带 CA 证书与时区数据**——这很关键，调用 HTTPS 外部服务（如各类云 API）和正确格式化时间都依赖它们。
+
+调试时可以用带 busybox 的 `:debug` 变体临时进去看，生产仍用原镜像：
+
+```dockerfile
+FROM gcr.io/distroless/static-debian12:debug
+```
+
+---
+
+### 四、`CGO_ENABLED=0` 为什么是前提
+
+Go 默认可能链接系统的 C 库（glibc 等）。`CGO_ENABLED=0` 强制纯 Go 实现系统调用，产出**完全不依赖外部动态库的静态二进制**：
+
+```dockerfile
+ENV CGO_ENABLED=0
+RUN go build -o /out/hello .
+```
+
+没有这一步，把二进制放进 distroless / alpine 就会报「找不到 libc」之类的问题。这是「用极简基础镜像」的入场券。
+
+> 例外：如果真的需要 CGO（比如用了 sqlite3、某些图像库），就只能选带 glibc 的运行时镜像（`debian:12-slim`），体积会大一些，这是必要代价。
+
+---
+
+### 五、实战一：Go 后端（编译 + 运行分离）
+
+```dockerfile
+# ---------- 阶段一：编译 ----------
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+
+# 先拷依赖清单，利用层缓存
+COPY go.mod go.sum ./
+RUN go env -w GOPROXY=https://goproxy.cn,direct && go mod download
+
+# 再拷源码并编译
+COPY . .
+ENV CGO_ENABLED=0
+RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/agenteam .
+
+# ---------- 阶段二：运行 ----------
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/agenteam /agenteam
+ENV AGENTEAM_HTTP_ADDR=":8080"
+EXPOSE 8080
+ENTRYPOINT ["/agenteam"]
+```
+
+各指令的作用与坑，见《Dockerfile 指令速查》与《BuildKit 高级构建》两篇。
+
+---
+
+### 六、实战二：Vue 前端（Node 编译 + Nginx 托管）
+
+前端 build 完是一堆静态文件，需要一个 Web 服务器托管：
+
+```dockerfile
+# 阶段一：Node 编译
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# 阶段二：Nginx 托管
+FROM nginx:1.27-alpine
+RUN rm -rf /usr/share/nginx/html/*
+COPY --from=builder /app/dist /usr/share/nginx/html
+EXPOSE 80
+# Nginx 官方镜像自带 CMD，无需重写
+```
+
+要点：
+
+- `npm ci` 而不是 `npm install`：严格按 `package-lock.json` 安装，结果可复现，CI 里更快。
+- 第二阶段不要用 `node` 镜像——运行时不需要 Node，只需要一个能发静态文件的服务器。
+- 部署到子路径（`/xxx/`）时要配合 `vite build --base=/xxx/`，否则白屏（见《前端项目部署到子路径下的白屏问题排查与解决》一篇）。
+
+---
+
+### 七、多阶段的三个进阶用法
+
+| 用法 | 说明 |
+|------|------|
+| `docker build --target build -t tmp .` | 只构建到编译阶段，用来拿产物或跑测试 |
+| `COPY --from=nginx:1.27 /etc/nginx/nginx.conf /etc/nginx/nginx.conf` | `--from` 除了阶段名，还能直接写**其他镜像** |
+| 专门加一个 `test` 阶段 | 在 CI 里 `--target test` 跑单测，失败则不进入构建镜像环节 |
+
+---
+
+### 八、一句话总结
+
+> **多阶段构建 = 用两个（或多个）`FROM` 把「编译环境」和「运行环境」彻底分开，最终镜像只装最后一个阶段的产物。** 编译器、源码、构建缓存全部留在前一阶段、不参与组装；配合 `CGO_ENABLED=0` + distroless，Go 服务从 800MB 掉到 10MB 量级，同时把攻击面一起砍掉。
+
+---
+
+<a id="28-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数"></a>
+
+## 28. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数
+
+### 问题
+
+Dockerfile 里那几行 `--mount=type=cache` / `--mount=type=secret`、`-trimpath`、`-buildvcs=false`、`-ldflags="-s -w"` 分别解决了什么问题？
+
+### 解答
+
+**核心结论**：这几项是「**构建速度**」与「**构建安全**」的组合拳——`cache` 挂载让依赖与编译缓存跨构建复用，`secret` 挂载让凭证用完即焚、不落镜像层，`go build` 的参数让二进制更小、更干净、可复现。
+
+---
+
+### 一、前置条件：BuildKit
+
+```dockerfile
+# syntax=docker/dockerfile:1.7
+```
+
+第一行声明使用哪个版本的 Dockerfile 前端。`--mount` 属于 BuildKit 特性：
+
+- Docker 23+ 默认启用 BuildKit，直接可用；
+- 老版本需要 `DOCKER_BUILDKIT=1 docker build ...`。
+
+---
+
+### 二、`--mount=type=cache`：跨越构建的缓存池
+
+```dockerfile
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -o /out/app .
+```
+
+| 挂载点 | 缓存的是什么 | 效果 |
+|------|------|------|
+| `/go/pkg/mod` | 下载下来的依赖模块 | 层缓存失效也不重复下载 |
+| `/root/.cache/go-build` | Go 的增量编译缓存（标准库、已编译包） | 二次构建从几十秒降到一两秒 |
+
+关键区别要说清：
+
+| 机制 | 缓存什么 | 失效条件 |
+|------|------|------|
+| 层缓存（layer cache） | 整层文件系统快照 | 指令或输入文件变化 |
+| cache 挂载 | **只缓存指定目录，且不进入镜像** | 手动清理或换机器 |
+
+所以两者是互补的：`go.mod` 一改，层缓存必然失效，但 **cache 挂载里的依赖包仍在，不需要重新下载**。这就是为什么有了 `go mod download` 那层，编译阶段还要再挂一次 `/go/pkg/mod`。
+
+> cache 挂载的目录**永远不会进入最终镜像**，它只活在构建机上。
+
+---
+
+### 三、`--mount=type=secret`：凭证用完即焚
+
+国内构建或企业内网通常需要私有 Go 代理（带账号密码），写在哪里都危险：
+
+| 写法 | 是否安全 | 原因 |
+|------|------|------|
+| `ENV GOPROXY=https://user:pass@...` | ❌ | 永久写进镜像元数据，`docker inspect` 直接可见 |
+| `ARG GOPROXY` + `--build-arg` | ❌ | 留在构建历史里，`docker history` 能看到 |
+| 写死在 Dockerfile | ❌ | 直接被提交进 Git |
+| `--mount=type=secret` | ✅ | 只在这一条 `RUN` 期间可见，结束后消失，不进任何一层 |
+
+完整写法：
+
+```dockerfile
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=secret,id=goproxy,required=false \
+    if [ -s /run/secrets/goproxy ]; then export GOPROXY="$(cat /run/secrets/goproxy)"; fi && \
+    go mod download
+```
+
+逐块拆：
+
+| 片段 | 作用 |
+|------|------|
+| `id=goproxy` | 声明一个名为 `goproxy` 的秘密 |
+| `/run/secrets/goproxy` | 构建时该秘密被**临时挂载**到这个路径 |
+| `required=false` | 没提供这个 secret 时不报错，直接跳过（本地开发友好） |
+| `[ -s 文件 ]` | 判断文件**存在且非空** |
+| `export GOPROXY=...` | 只在当前 `RUN` 的 shell 里生效，不污染镜像 |
+
+构建时这样传入：
+
+```bash
+echo -n 'https://<user>:<pass>@<your-goproxy>,direct' > .goproxy   # 记得加进 .gitignore / .dockerignore
+DOCKER_BUILDKIT=1 docker build --secret id=goproxy,src=.goproxy -t agenteam:latest .
+```
+
+> 注意 `$(cat ...)` 和 `"$(...)"` 的引号：代理地址里如果带 `&`、`@` 等字符，不加引号会被 shell 拆开。
+
+---
+
+### 四、`go build` 的四个瘦身/稳定参数
+
+```dockerfile
+ENV CGO_ENABLED=0
+RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/agenteam .
+```
+
+| 参数 | 作用 | 收益 |
+|------|------|------|
+| `CGO_ENABLED=0` | 纯 Go 静态编译，不链接系统 C 库 | 能在 alpine / distroless 里跑 |
+| `-trimpath` | 去掉产物里的构建机绝对路径（`/home/xxx/...`） | 更小、不泄露目录结构、**可复现构建** |
+| `-buildvcs=false` | 不嵌入 Git 分支/commit 信息 | `.git` 被 `.dockerignore` 排除时不会报错，产物更干净 |
+| `-ldflags="-s -w"` | `-s` 去符号表，`-w` 去 DWARF 调试信息 | 体积通常缩小 20%~30% |
+
+代价也要知道：`-s -w` 之后 `go tool nm`、`delve` 之类调试手段基本失效，线上排障只能靠日志与 pprof（而 pprof 需要的不受影响）。
+
+关于 `-buildvcs=false`：Go 1.18+ 默认会把 VCS 信息打进二进制；如果构建时 `.git` 不在上下文里，可能直接报 `error obtaining VCS status`——这也是「`.dockerignore` 排除 `.git` 后必须加这个参数」的原因。
+
+---
+
+### 五、运行阶段的安全收尾
+
+```dockerfile
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/agenteam /agenteam
+
+ENV AGENTEAM_HTTP_ADDR=":8080" \
+    AGENTEAM_GRPC_ADDR="127.0.0.1:9090"
+
+EXPOSE 8080
+
+USER nonroot:nonroot
+ENTRYPOINT ["/agenteam"]
+```
+
+四个细节：
+
+| 写法 | 意义 |
+|------|------|
+| `:nonroot` 标签 | distroless 提供的非 root 变体，默认以 UID 65532 运行 |
+| `USER nonroot:nonroot` | 镜像已是非 root，这里再显式声明一次是「纵深防御」，也防止基础镜像换成别的版本后悄悄退化成 root |
+| `:8080` 与 `127.0.0.1:9090` 并列 | HTTP 网关监听所有网卡对外；内部 gRPC 只绑回环，**同一容器内进程互访，不需要也不应该对外暴露** |
+| 只 `EXPOSE 8080` | 9090 走 loopback，声明它反而会诱导别人去映射端口 |
+
+配置与密钥的分界也要明确：**连接串、密码一律运行时通过环境变量或 secret 注入，绝不写进 `ENV`**——`ENV` 会永久留在镜像里。
+
+---
+
+### 六、`ENTRYPOINT` 用 exec 格式的真正原因
+
+```dockerfile
+ENTRYPOINT ["/agenteam"]        # exec 格式：程序就是 PID 1
+ENTRYPOINT /agenteam            # shell 格式：PID 1 是 /bin/sh
+```
+
+只有 exec 格式下，程序才是容器内的 1 号进程，`docker stop` / K8s 滚动更新发出的 `SIGTERM` 才能**直接送达**你的 Go 程序，从而执行优雅停机（处理完在途请求再退出）。shell 格式下信号被 `/bin/sh` 吞掉，等 10 秒宽限期结束就是 `SIGKILL` 强杀，可能导致请求中断。
+
+程序本身要配合捕获信号：
+
+```go
+srv := &http.Server{Addr: ":8080"}
+go func() { srv.ListenAndServe() }()
+
+quit := make(chan os.Signal, 1)
+signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
+<-quit
+
+ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+defer cancel()
+srv.Shutdown(ctx)   // 等在途请求处理完
+```
+
+如果是 PID 1 之外还需要转发信号的场景（例如启动脚本拉起多个进程），运行时加 `--init` 让 tini 当 1 号进程。
+
+---
+
+### 七、完整示例：一个生产级 Go 服务 Dockerfile
+
+```dockerfile
+# syntax=docker/dockerfile:1.7
+
+# ---------------- build ----------------
+FROM golang:1.25-alpine AS build
+WORKDIR /src
+
+# 私有模块走自建代理；GOPROXY 优先取 secret，取不到则用默认值
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
+
+# 依赖清单先拷，源码改动不影响这一层缓存
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=secret,id=goproxy,required=false \
+    if [ -s /run/secrets/goproxy ]; then export GOPROXY="$(cat /run/secrets/goproxy)"; fi && \
+    go mod download
+
+COPY . ./
+
+ENV CGO_ENABLED=0
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/agenteam .
+
+# ---------------- runtime ----------------
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/agenteam /agenteam
+
+ENV AGENTEAM_HTTP_ADDR=":8080" \
+    AGENTEAM_GRPC_ADDR="127.0.0.1:9090"
+EXPOSE 8080
+
+USER nonroot:nonroot
+ENTRYPOINT ["/agenteam"]
+```
+
+每一行的取舍：
+
+| 位置 | 决策 | 理由 |
+|------|------|------|
+| `ARG GOPROXY` 兜底 | 有默认值 | 没有 secret 时（本地开发）也能构建 |
+| secret 判断包在 `if` 里 | 不写死 | 一套 Dockerfile 同时适配「有私有代理」和「没有」两种环境 |
+| 两次 `--mount=type=cache` | 下载缓存 + 编译缓存 | 前者省下载，后者省编译 |
+| `distroless:nonroot` | 无 shell + 非 root | 攻击面最小、权限最小 |
+| 密钥全在运行时注入 | 镜像里零凭证 | 同一镜像可在多环境复用，也不会因镜像泄露而泄露数据库 |
+
+---
+
+### 八、一句话总结
+
+> **`cache` 挂载解决「重复下载/重复编译」，`secret` 挂载解决「凭证不能进镜像」，`-trimpath / -buildvcs=false / -ldflags="-s -w"` 解决「产物更小更干净」——三者叠加，才得到一个又快、又小、又没有秘密的生产镜像。** 收尾再补两刀：**非 root 运行、exec 格式 `ENTRYPOINT` 保证信号直达**，才是真正能上 K8s 滚动更新的镜像。
 
 ---
 
