@@ -3,6 +3,7 @@
 ## 目录
 
 ### 后台开发相关
+
 - [1. Context 传递登录态的技术方案](#1-context-传递登录态的技术方案)
 - [2. JWT 签名（signToken）与验签（VerifyToken）原理](#2-jwt-签名signtoken与验签verifytoken原理)
 - [3. Nginx proxy_pass 末尾斜杠的差别（反代路径改写规则）](#3-nginx-proxy_pass-末尾斜杠的差别反代路径改写规则)
@@ -11,26 +12,29 @@
 - [6. 前端调用 gRPC 服务还是 HTTP 网关？两者有何区别？](#6-前端调用-grpc-服务还是-http-网关两者有何区别)
 - [7. grpc-gateway 路由注册机制与双端口架构](#7-grpc-gateway-路由注册机制与双端口架构)
 - [8. 契约与部署拓扑解耦与资源导向的 API 路径设计](#8-契约与部署拓扑解耦与资源导向的-api-路径设计)
-- [9. Go 编译期接口实现断言（`var _ Iface = (*T)(nil)`）](#9-go-编译期接口实现断言)
+- [9. Go 编译期接口实现断言（`var _ Iface = (*T)(nil)`）](#9-go-编译期接口实现断言var-_-iface-tnil)
 - [10. Go 并发编程——互斥锁、读写锁与 Redis 分布式锁](#10-go-并发编程互斥锁读写锁与-redis-分布式锁)
-- [11. Go 认证安全——subtle.ConstantTimeCompare 防时序攻击](#11-go-认证安全防时序攻击)
+- [11. Go 认证安全——subtle.ConstantTimeCompare 防时序攻击](#11-go-认证安全subtleconstanttimecompare-防时序攻击)
 - [12. Go 反射——reflect.TypeOf、reflect.Ptr 与 reflect.New 动态创建实例](#12-go-反射reflecttypeofreflectptr-与-reflectnew-动态创建实例)
 - [13. PKCS#8 与 Ed25519 详解](#13-pkcs8-与-ed25519-详解)
 - [14. Go context 的 Key 为什么用空结构体（ctxKey 的作用）](#14-go-context-的-key-为什么用空结构体ctxkey-的作用)
 - [15. Go 函数式选项（Functional Options）的使用场景与意义](#15-go-函数式选项functional-options的使用场景与意义)
 - [16. Go 闭包（Closure）及其使用场景与意义](#16-go-闭包closure及其使用场景与意义)
+- [17. 对称加密与非对称加密的区别及主要用处](#17-对称加密与非对称加密的区别及主要用处)
 
 ### 计算机网络相关
+
 - [1. 什么是代理和反向代理](#1-什么是代理和反向代理)
 - [2. MCP 协议的两种传输方式（SSE Transport / Streamable HTTP）](#2-mcp-协议的两种传输方式sse-transport-streamable-http)
-- [3. 反代到后端为什么不用 HTTP/2？](#3-反代到后端为什么不用-http-2)
+- [3. 反代到后端为什么不用 HTTP/2？](#3-反代到后端为什么不用-http2)
 - [4. 什么是 WebSocket？为什么有 HTTP 了还要用 WebSocket？](#4-什么是-websocket为什么有-http-了还要用-websocket)
 - [5. 什么是内网穿透](#5-什么是内网穿透)
-- [6. SSE流式传输的原理（为什么流式输出用SSE而不是websocket）](#6-sse流式传输的原理为什么流式输出用SSE而不是websocket)
+- [6. SSE流式传输的原理（为什么流式输出用SSE而不是websocket）](#6-sse流式传输的原理为什么流式输出用sse而不是websocket)
 - [7. DNS Rebinding 攻击详解](#7-dns-rebinding-攻击详解)
 - [8. CORS 攻击（跨域资源共享配置不当）详解](#8-cors-攻击跨域资源共享配置不当详解)
 
 ### 服务器应用部署
+
 - [1. 服务器上编译基于 go 实现的后端代码并部署的流程](#1-服务器上编译基于-go-实现的后端代码并部署的流程)
 - [2. 服务器上编译基于 vue 实现的前端代码并部署的流程](#2-服务器上编译基于-vue-实现的前端代码并部署的流程)
 - [3. 前端项目部署到子路径（/xxx/）下的白屏问题排查与解决](#3-前端项目部署到子路径xxx下的白屏问题排查与解决)
@@ -51,10 +55,11 @@
 - [18. Kubernetes 入门：它因何出现、解决了什么问题](#18-kubernetes-入门它因何出现解决了什么问题)
 
 ### 服务器运维相关
+
 - [1. Linux 命令行提示符解析](#1-linux-命令行提示符解析)
 - [2. 如何查看和修改主机名](#2-如何查看和修改主机名)
 - [3. hostnamectl 命令的工作原理](#3-hostnamectl-命令的工作原理)
-- [4. 利用终端工具连接云服务器后，终端提示符显示为 "bash-5.2$" 这种格式的原因](#4-利用终端工具连接云服务器后，终端提示符显示为-"bash-5.2$"-这种格式的原因)
+- [4. 利用终端工具连接云服务器后，终端提示符显示为 "bash-5.2$" 这种格式的原因](#4-利用终端工具连接云服务器后终端提示符显示为-bash-52-这种格式的原因)
 - [5. 如何查看云服务器的基本信息](#5-如何查看云服务器的基本信息)
 - [6. 新云服务器的必要基础配置](#6-新云服务器的必要基础配置)
 - [7. SSH 免密登录的原理](#7-ssh-免密登录的原理)
@@ -77,18 +82,21 @@
 - [24. ss 命令详解：查看端口监听与网络连接状态](#24-ss-命令详解查看端口监听与网络连接状态)
 
 ### 服务器通用基础/原理
+
 - [1. sudo tee 命令的作用](#1-sudo-tee-命令的作用)
-- [2. 为什么 psql 在 /usr/ 下，而 mysql 在 /usr/local/ 下（FHS 与安装方式）](#2-为什么-psql-在--usr--下，而-mysql-在--usr-local--下fhs-与安装方式)
+- [2. 为什么 psql 在 /usr/ 下，而 mysql 在 /usr/local/ 下（FHS 与安装方式）](#2-为什么-psql-在-usr-下而-mysql-在-usrlocal-下fhs-与安装方式)
 
 ### 数据库相关
-- [1. MongoDB 数据库详解](#mongodb-数据库详解)
-- [2. MongoDB 常用命令速查](#mongodb-常用命令速查)
-- [3. 安装 MongoDB 后，如果要为一个指定应用 app 创建特定的数据库 appdb 和特定用户 app-account 的步骤](#安装-mongodb-后，如果要为一个指定应用-app-创建特定的数据库-appdb-和特定用户-app-account-的步骤)
-- [4. PostgreSQL 常用命令速查](#postgresql-常用命令速查)
+
+- [1. MongoDB 数据库详解](#1-mongodb-数据库详解)
+- [2. 安装 MongoDB 后，如果要为一个指定应用 app 创建特定的数据库 appdb 和特定用户 app-account 的步骤](#2-安装-mongodb-后如果要为一个指定应用-app-创建特定的数据库-appdb-和特定用户-app-account-的步骤)
+- [3. MongoDB 常用命令速查](#3-mongodb-常用命令速查)
+- [4. PostgreSQL 常用命令速查](#4-postgresql-常用命令速查)
 
 ### Agent相关
-- [1. Agent 和 LLM 大模型的区别是什么？](#1-Agent-和-LLM-大模型的区别是什么？)
-- [2. Agent 的基本组成部分是怎样的？](#2-Agent-的基本组成部分是怎样的？)
+
+- [1. Agent 和 LLM 大模型的区别是什么？](#1-agent-和-llm-大模型的区别是什么)
+- [2. Agent 的基本组成部分是怎样的？](#2-agent-的基本组成部分是怎样的)
 - [3. 项目里的多Agent怎么协作？](#3-项目里的多agent怎么协作)
 - [4. 开发LLM驱动Agent的常用框架](#4-开发llm驱动agent的常用框架)
 - [5. RAG全链路详解](#5-rag全链路详解)
@@ -102,7 +110,10 @@
 
 ## 后台开发相关
 
+<a id="1-context-传递登录态的技术方案"></a>
+
 ## 1. Context 传递登录态的技术方案
+
 #### 🎫 生活场景类比：游乐园的通行手环
 
 想象你去迪士尼乐园：
@@ -110,7 +121,6 @@
 2. **园区游玩**：每次玩项目，刷手环就行，不用再次验证身份证（携带 Token 请求）
 3. **信息传递**：手环信息通过闸机传给后台，后台知道你是谁、有什么权限（Context 传递）
 4. **服务调用**：后台服务之间互相传递你的信息，确保全程服务一致（微服务间传递）
-
 
 #### 🔐 完整技术流程
 
@@ -601,7 +611,10 @@ func main() {
 
 ---
 
+<a id="2-jwt-签名signtoken与验签verifytoken原理"></a>
+
 ## 2. JWT 签名（signToken）与验签（VerifyToken）原理
+
 #### 一、JWT 是什么
 
 JWT（JSON Web Token）是一个**自包含的字符串**，格式为三段 Base64 用 `.` 拼接：
@@ -761,7 +774,7 @@ userID := middleware.GetUserID(r)  // "550e8400-..."
 #### 五、JWT 的核心优势：无状态
 
 | 方案 | 服务器存储 | 每次请求 | 横向扩容 |
-|------|-----------|---------|---------|
+|------|------|------|------|
 | 传统 Session | 需要存 Redis/数据库 | 必须查一次存储 | 需要共享 Session 存储 |
 | JWT | 不需要存储 | 只做数学运算（HMAC） | 天然支持，无状态 |
 
@@ -778,7 +791,10 @@ userID := middleware.GetUserID(r)  // "550e8400-..."
 
 ---
 
+<a id="3-nginx-proxy_pass-末尾斜杠的差别反代路径改写规则"></a>
+
 ## 3. Nginx proxy_pass 末尾斜杠的差别（反代路径改写规则）
+
 ### 问题
 
 在 Nginx 配置中，下面两种写法的区别是什么？为什么仅仅末尾差一个斜杠，就会让后端返回 `404 page not found`？
@@ -820,7 +836,7 @@ POST https://domain/api/agently/auth/login  →  404 Not Found
 判断"带不带 URI"看的是 host:port 后面有没有任何东西，**`/` 也算 URI**。
 
 | 模式 | `proxy_pass` 写法 | 行为 |
-|---|---|---|
+|------|------|------|
 | **不带 URI** | `proxy_pass http://127.0.0.1:8081;` | **原样透传** 完整请求 URI |
 | **带 URI** | `proxy_pass http://127.0.0.1:8081/;` | **替换** location 匹配到的前缀，再拼接剩余部分 |
 
@@ -871,7 +887,7 @@ POST /auth/login                    ← 前缀被剥掉了！
 假设请求都是 `GET /api/agently/auth/login`：
 
 | location | proxy_pass | 后端实际收到 | 说明 |
-|---|---|---|---|
+|------|------|------|------|
 | `/api/agently/` | `http://backend` | `/api/agently/auth/login` | 原样透传 |
 | `/api/agently/` | `http://backend/` | `/auth/login` | 剥前缀，拼 `/` |
 | `/api/agently/` | `http://backend/v1` | `/v1auth/login` ⚠️ | 拼接时不补斜杠，**经典 bug** |
@@ -959,7 +975,7 @@ sudo nginx -T 2>/dev/null | grep -B2 -A10 "your-prefix"
 两种风格都行，但**必须配套**，错配就会 404：
 
 | 后端路由风格 | 推荐 location | 推荐 proxy_pass |
-|---|---|---|
+|------|------|------|
 | 后端代码里写**全路径**（`/api/agently/auth/login`） | `location /api/agently/` | `proxy_pass http://backend;`（不带 `/`） |
 | 后端代码里只写**短路径**（`/auth/login`），前缀让网关剥掉 | `location /api/agently/` | `proxy_pass http://backend/;`（带 `/`） |
 
@@ -968,7 +984,7 @@ sudo nginx -T 2>/dev/null | grep -B2 -A10 "your-prefix"
 ### 九、结论速查表
 
 | 现象 | 大概率原因 |
-|---|---|
+|------|------|
 | 浏览器 404，body 是 HTML | Nginx 自己 404，看 location 是否匹配 |
 | 浏览器 404，body 是 `404 page not found` 纯文本 | 请求到了 Go 后端但路径错，**99% 是 `proxy_pass` 末尾 `/` 问题** |
 | `nginx -t` 报 `cannot have URI part` | 正则 location 配了带 URI 的 `proxy_pass` |
@@ -976,7 +992,10 @@ sudo nginx -T 2>/dev/null | grep -B2 -A10 "your-prefix"
 
 ---
 
+<a id="4-多后端服务共存时的-url-路径分层与网关前缀最佳实践"></a>
+
 ## 4. 多后端服务共存时的 URL 路径分层与网关前缀最佳实践
+
 ### 背景
 
 同一个域名下挂着多个后端服务（例如 `news` 服务监听 `:8083`，`gold` 服务监听 `:8082`），前端通过 nginx 反向代理统一接入时，会发现浏览器实际请求的 URL 形如：
@@ -1008,7 +1027,7 @@ https://domain/hwan/api/gold/v1/volume_oi
 所以三段路径各司其职：
 
 | 路径段 | 出现位置 | 作用 |
-|---|---|---|
+|------|------|------|
 | `/hwan/` | vite `base` 配置 | 前端 SPA 部署在 nginx 子路径下，用于静态资源前缀 |
 | `/api/news/`、`/api/gold/` | 前端 axios `baseURL` | **服务路由标签**，让 nginx 知道该转发给哪个上游服务 |
 | `/v1/by_date` | proto `option (google.api.http)` | **真正的业务路径**，后端服务自己定义 |
@@ -1065,7 +1084,7 @@ location ^~ /api/news/ {
 ⚠️ nginx 的 `proxy_pass` 行为陷阱（**极易踩坑**）：
 
 | 写法 | 行为 |
-|---|---|
+|------|------|
 | `proxy_pass http://127.0.0.1:8083;` | **不带尾斜杠** → 原样转发整个 URI |
 | `proxy_pass http://127.0.0.1:8083/;` | **带尾斜杠** → 隐式 strip 掉 location 前缀（等价于 rewrite） |
 
@@ -1140,7 +1159,7 @@ server {
 要点：
 
 | 点 | 做法 | 原因 |
-|---|---|---|
+|------|------|------|
 | strip 前缀 | 用 `proxy_pass http://upstream/;`（**带尾斜杠**） | nginx 惯用法，比 `rewrite ... break;` 更简洁 |
 | 不要混用 | **不要同时**用 `rewrite` + 带尾斜杠 `proxy_pass` | 行为容易出意外 |
 | `location` 用 `^~` | 抢占式精确匹配前缀 | 性能更好、避免被正则 location 抢走 |
@@ -1217,14 +1236,14 @@ location ^~ /api/report/ {
 **约定俗成的存放路径**：
 
 | 路径 | 说明 |
-|---|---|
+|------|------|
 | `/etc/nginx/snippets/` | Debian/Ubuntu 默认推荐路径，nginx 自带的 `snakeoil.conf` 等也在这里；CentOS 自己 `mkdir` 即可 |
 | `/etc/nginx/conf.d/_partials/` | 也有团队这么放，下划线开头是为了避免被 `conf.d/*.conf` 通配匹配 |
 
 **什么该抽 / 什么不该抽**：
 
 | ✅ 应该抽 | ❌ 不该抽 |
-|---|---|
+|------|------|
 | `proxy_set_header *`、`proxy_*_timeout`、`proxy_http_version` 等所有上游共用的 | `proxy_pass`（每个服务上游不同） |
 | SSL 配置（`ssl_protocols`、`ssl_ciphers` 等） | `location` 块本身（不同服务前缀不同） |
 | 安全头（`add_header X-Frame-Options ...` 等） | 任何只有一个 location 用的配置 |
@@ -1349,7 +1368,7 @@ server: {
 ### 五、各层职责对照表
 
 | 层 | 写什么 | 不该写什么 |
-|---|---|---|
+|------|------|------|
 | proto | `/v1/by_date` | 不写 `/api/news/...`、`/news/...` |
 | nginx | `location ^~ /api/news/ { proxy_pass http://upstream/; }` | 不写 `rewrite`（除非有特殊需求） |
 | vite dev | `proxy: { '/api/news': { rewrite: strip前缀 } }` | 行为必须和 nginx 一致 |
@@ -1384,7 +1403,7 @@ server: {
 ### 八、常见错误与排查
 
 | 现象 | 原因 | 解决 |
-|---|---|---|
+|------|------|------|
 | 后端 404 | proto 路径含 `/api/news/...` 但 nginx 仍 strip 了前缀 | 要么去掉 proto 中的前缀，要么去掉 nginx 的 `rewrite`/尾斜杠 |
 | 后端收到的路径里多一截 `/api/news` | nginx `proxy_pass` 没带尾斜杠且没写 rewrite | 给 `proxy_pass` 末尾加 `/`，或加 `rewrite ^/api/news/(.*)$ /$1 break;` |
 | 后端 URL 多一个 `/` 或拼错 | `proxy_pass` 写法和 location 末尾斜杠不匹配 | 统一规范：`location ^~ /api/news/`（带尾斜杠）+ `proxy_pass http://upstream/;`（带尾斜杠） |
@@ -1393,7 +1412,10 @@ server: {
 
 ---
 
+<a id="5-仅-loopback-的-grpc-服务与网关反代的意义及实现"></a>
+
 ## 5. 仅 loopback 的 gRPC 服务与网关反代的意义及实现
+
 ### 问题
 
 一个 Go 后端服务（如 nucur 资源评分系统）在同一个进程里同时启动了 gRPC 服务和 HTTP/JSON 网关，`main.go` 里有这么一句注释：
@@ -1412,7 +1434,7 @@ grpcServer := grpc.NewServer(...)
 ### 二、逐词拆解那句注释
 
 | 词 | 含义 | 对应配置 |
-|---|---|---|
+|------|------|------|
 | **gRPC 服务** | 真正实现业务逻辑的服务器，注册了 Auth/Category/Resource/Comment 等服务 | `grpc.NewServer(...)` |
 | **仅 loopback** | 只监听 `127.0.0.1:9090`，回环地址只有本机能访问，**外网连不上** | `GRPC_ADDR=127.0.0.1:9090` |
 | **由 gateway 反代** | 对外的 HTTP 网关（监听 `:8080`）把请求反向代理到那个 loopback 的 gRPC | `HTTP_ADDR=:8080` |
@@ -1499,7 +1521,7 @@ h.handler = h.withCORS(mux)                        // 最外层套 CORS 中间�
 第 22、23 节讲的金价/新闻等服务，是 gRPC 与 HTTP **两个端口都对外**（gRPC 给后端微服务、HTTP 给浏览器）。而本节的 nucur 模式更进一步：**gRPC 端口仅绑定 loopback、完全不对外**，对外只留 HTTP 一个口子。两者取舍：
 
 | 模式 | gRPC 端口 | 适用场景 |
-|---|---|---|
+|------|------|------|
 | 双端口对外（第 22/23 节） | 监听 `:50052` 等，对外可达 | 确实有其他后端微服务要用 gRPC 直连 |
 | 仅 loopback + 网关反代（本节） | 仅 `127.0.0.1`，外网不可达 | 只有浏览器前端消费，追求最小攻击面 |
 
@@ -1513,7 +1535,10 @@ h.handler = h.withCORS(mux)                        // 最外层套 CORS 中间�
 
 ---
 
+<a id="6-前端调用-grpc-服务还是-http-网关两者有何区别"></a>
+
 ## 6. 前端调用 gRPC 服务还是 HTTP 网关？两者有何区别？
+
 ### 问题
 
 一个 Go 后端服务里同时启动了 gRPC 服务（监听 `GRPCPort`）和 HTTP 网关（grpc-gateway，监听 `HTTPPort`）。前端在调用的时候，是不是也可以走 gRPC？这两条调用路径到底有什么区别？该怎么选？
@@ -1527,7 +1552,7 @@ h.handler = h.withCORS(mux)                        // 最外层套 CORS 中间�
 gRPC 基于 **HTTP/2 + Protobuf 二进制帧**，它依赖一些**浏览器无法直接操作的底层能力**：
 
 | 能力 | gRPC 的要求 | 浏览器的限制 |
-|------|------------|------------|
+|------|------|------|
 | HTTP/2 帧控制 | 需要直接读写 HTTP/2 frame（trailers、流控等） | 浏览器的 `fetch`/`XHR` API 是高度封装的，**拿不到 trailer**，也不让你操作底层帧 |
 | Trailer 头 | gRPC 状态码 `grpc-status` 是放在 **HTTP trailer** 里返回的 | 浏览器无法读取 trailer |
 | 二进制传输 | Protobuf 是二进制格式 | 能传二进制，但解码需要额外的 protobuf-js 库 |
@@ -1556,7 +1581,7 @@ flowchart LR
 ### 四、两种方式的核心区别
 
 | 维度 | gRPC（直连） | HTTP 网关（grpc-gateway） |
-|------|------------|----------------------|
+|------|------|------|
 | **协议** | HTTP/2 | HTTP/1.1 或 HTTP/2 |
 | **数据格式** | Protobuf（二进制） | JSON（文本） |
 | **传输体积** | 小（约 JSON 的 30%-50%） | 大 |
@@ -1621,7 +1646,7 @@ resp, _ := client.GetPrice(ctx, &pb.GetPriceRequest{...})
 ### 八、常见误区
 
 | 误区 | 实际情况 |
-|---|---|
+|------|------|
 | "既然有 gRPC 服务，前端也走 gRPC 性能更好" | 浏览器根本调不通原生 gRPC，硬要上要引入 gRPC-Web，得不偿失 |
 | "HTTP 网关性能差，应该砍掉" | 网关是进程内直连同一个 service 实例，开销只是多一层 JSON 编解码，可接受 |
 | "两个端口暴露的接口不一样" | 同一个 `service.NewGoldService(repo)` 实例同时挂在两边，**业务逻辑完全一致**，只是协议外壳不同 |
@@ -1629,7 +1654,10 @@ resp, _ := client.GetPrice(ctx, &pb.GetPriceRequest{...})
 
 ---
 
+<a id="7-grpc-gateway-路由注册机制与双端口架构"></a>
+
 ## 7. grpc-gateway 路由注册机制与双端口架构
+
 ### 问题
 
 一个 Go 后端服务的 `main.go` 大致长这样：
@@ -1705,7 +1733,7 @@ var pattern_GoldService_GetKlineData_0 = runtime.MustPattern(
 生成的网关文件里还有 4 个对外的注册入口，最常用的两个：
 
 | 注册函数 | 工作机制 | 何时使用 |
-|---|---|---|
+|------|------|------|
 | `RegisterXxxHandlerServer(ctx, mux, svc)` | 进程内直接调用 svc 的 Go 方法 | HTTP 网关与 gRPC 服务在**同一进程**（推荐） |
 | `RegisterXxxHandlerFromEndpoint(ctx, mux, "localhost:50052", opts)` | 拨号 gRPC 端口、当 gRPC 客户端转发 | HTTP 网关与 gRPC 服务**可分离部署**或需要 streaming |
 
@@ -1742,7 +1770,7 @@ flowchart LR
 两类客户端**协议偏好截然不同**：
 
 | 客户端类型 | 偏好协议 | 原因 |
-|---|---|---|
+|------|------|------|
 | 浏览器 / 移动端 / 第三方 | HTTP/JSON | 浏览器 `fetch`/`XHR` 拿不到 HTTP/2 trailer，**根本读不出 gRPC 状态码**；JSON 调试友好 |
 | 后端 Go / Java / Python 服务 | gRPC（HTTP/2 + Protobuf） | 二进制体积小、编译期类型安全、性能强 |
 
@@ -1788,7 +1816,7 @@ flowchart TB
 两种模式对比：
 
 | 维度 | HandlerServer（A） | FromEndpoint（B） |
-|---|---|---|
+|------|------|------|
 | HTTP 路径上是否经过 TCP | ❌ 不经过 | ✅ 回拨本机 gRPC 端口 |
 | HTTP 路径上 Protobuf 编解码次数 | 0 次 | 2 次（client 编 + server 解） |
 | 单请求延迟 | 仅 JSON 编解码 + 函数调用 | 含一次本机 TCP 往返 + 两次 protobuf 编解码 |
@@ -1804,7 +1832,7 @@ flowchart TB
 ### 四、谁该走哪个端口？
 
 | 调用方 | 应该走 | 原因 |
-|---|---|---|
+|------|------|------|
 | 浏览器（Vue/React） | HTTP `:8082` | 浏览器读不出 HTTP/2 trailer，原生 gRPC 不可用 |
 | 移动端（iOS/Android） | HTTP `:8082`（或 gRPC-Web） | gRPC 客户端库不普及；HTTP/JSON 通吃 |
 | Go/Java/Python 后端微服务 | gRPC `:50052` | Protobuf 体积小、编译期类型安全、性能强 |
@@ -1814,7 +1842,7 @@ flowchart TB
 ### 五、常见误区
 
 | 误区 | 实际情况 |
-|---|---|
+|------|------|
 | 「找不到 `mux.HandleFunc`，路由是不是没注册？」 | 注册代码在 `xxx.pb.gw.go` 里，由 protoc 插件生成，被 `RegisterXxxHandlerXxx` 一行批量执行 |
 | 「HTTP 网关性能差，应该砍掉只留 gRPC」 | 浏览器调不通原生 gRPC；HandlerServer 模式下 HTTP 只比 gRPC 多一次 JSON 编解码，开销极小 |
 | 「两个端口应该跑两份不同的业务代码」 | 应该共享同一个 `*service.GoldService` 单例，避免双份维护漂移 |
@@ -1833,7 +1861,10 @@ flowchart TB
 
 ---
 
+<a id="8-契约与部署拓扑解耦与资源导向的-api-路径设计"></a>
+
 ## 8. 契约与部署拓扑解耦与资源导向的 API 路径设计
+
 ### 问题
 
 在用 gRPC + grpc-gateway 定义接口时，`.proto` 里的 `option (google.api.http)` 路径到底该怎么写？要不要把产品名（如 `/api/agently`）写进去？动词式的 `/auth/register`、`/switch`、`/chat` 是不是不够规范？企业级做法是怎样的？
@@ -1851,7 +1882,7 @@ flowchart TB
 **为什么要解耦：**
 
 | 若把 `/api/agently` 写进 proto | 解耦后（proto 只写 `/v1/...`） |
-|---|---|
+|------|------|
 | 运维想把前缀改成 `/svc/agently` 得改 proto 重新发版 | 改 nginx 一行即可，契约不动 |
 | 契约与某一次部署强绑定，无法复用 | 同一契约可挂在任意前缀 / 任意域名下 |
 | 多环境（内网/公网/多租户）前缀不同就冲突 | 一份契约通吃所有环境 |
@@ -1873,7 +1904,7 @@ RPC 风格的 `/auth/register`、`/switch` 是"动词满天飞"；Google API 设
 把 RPC 风格重构为"资源导向 + `/v1` + 去产品名前缀"：
 
 | 旧（RPC 风格，含产品名） | 新（资源导向，契约干净） |
-|---|---|
+|------|------|
 | `POST /api/agently/auth/send-code` | `POST /v1/auth:sendVerifyCode` |
 | `POST /api/agently/auth/register` | `POST /v1/auth:register` |
 | `POST /api/agently/auth/login` | `POST /v1/auth:login` |
@@ -1892,7 +1923,7 @@ RPC 风格的 `/auth/register`、`/switch` 是"动词满天飞"；Google API 设
 ### 三、AIP 命名规则速记
 
 | 场景 | 写法 | 示例 |
-|---|---|---|
+|------|------|------|
 | 查询集合 | `GET /v1/{集合复数}` | `GET /v1/sessions` |
 | 创建资源 | `POST /v1/{集合复数}` | `POST /v1/sessions` |
 | 查询单个 | `GET /v1/{集合}/{id}` | `GET /v1/sessions/{id}` |
@@ -1944,9 +1975,10 @@ rpc SwitchAgent(SwitchAgentRequest) returns (SwitchAgentResponse) {
 
 ---
 
-<a id="9-go-编译期接口实现断言"></a>
+<a id="9-go-编译期接口实现断言var-_-iface-tnil"></a>
 
 ## 9. Go 编译期接口实现断言（`var _ Iface = (*T)(nil)`）
+
 ### 问题
 
 在 Go 代码里经常看到这样一行：
@@ -1961,7 +1993,7 @@ var _ AnClawStore = (*StoreService)(nil)
 ### 一、逐字拆解语法
 
 | 片段 | 含义 |
-|---|---|
+|------|------|
 | `var _` | 声明一个变量，名字是 `_`（空标识符），表示**不打算使用**这个变量，只想让编译器帮忙做检查 |
 | `AnClawStore` | 变量的类型，是一个**接口** |
 | `(*StoreService)(nil)` | 把 `nil` 类型转换成 `*StoreService`，得到一个**类型是 `*StoreService`、值是 nil 的指针** |
@@ -2042,7 +2074,7 @@ type AnClawStore interface {
 严格讲，这行断言是**编译期**就失败，比"启动期"还早。作者写"启动期失败"是想强调对比：
 
 | 检查时机 | 发现问题的成本 |
-|---|---|
+|------|------|
 | **编译期**（这行断言） | 秒级，开发本地 `go build` 就爆 |
 | **启动期**（依赖注入初始化） | 分钟级，服务起不来，但至少没影响线上 |
 | **运行期**（真正调那个方法） | 小时级/天级，可能发生在半夜、大促、客户投诉时 💀 |
@@ -2080,6 +2112,8 @@ var _ ExtFlowWriter = (*TicketFlowWriter)(nil)
 这是几乎所有 Go 生产级项目都会用的模式，尤其在**接口和实现分文件/分包**、或**大量依赖注入**的场景下，属于**低成本、高收益**的防御性技巧。
 
 ---
+
+<a id="10-go-并发编程互斥锁读写锁与-redis-分布式锁"></a>
 
 ## 10. Go 并发编程——互斥锁、读写锁与 Redis 分布式锁
 
@@ -2243,7 +2277,7 @@ func setConfig(key, value string) {
 假设有 1000 个请求，其中 990 个是读，10 个是写：
 
 | 方案 | 读并发度 | 总耗时（估算） |
-|------|----------|---------------|
+|------|------|------|
 | `sync.Mutex` | 1（所有操作串行） | ~1000 × 1ms = 1000ms |
 | `sync.RWMutex` | N（读操作并行） | ~10 × 1ms（写） + 1ms（读批量并行） ≈ 11ms |
 
@@ -2298,7 +2332,7 @@ flowchart TD
 #### 🔐 本质对比：内存级 vs 网络级
 
 | 维度 | 普通锁 (sync.Mutex / RWMutex) | Redis 分布式锁 |
-|------|------------------------------|----------------|
+|------|------|------|
 | **作用范围** | 单进程内 | 跨进程、跨服务器 |
 | **依赖介质** | 操作系统调度 + 内存标志位 | 外部中间件（Redis 服务器） |
 | **性能开销** | 极低（纳秒级） | 较高（毫秒级），每次操作需网络请求 |
@@ -2406,7 +2440,7 @@ sequenceDiagram
 #### 一张表看懂全部区别
 
 | 维度 | sync.Mutex | sync.RWMutex | Redis 分布式锁 |
-|------|-----------|-------------|---------------|
+|------|------|------|------|
 | **锁类型** | 互斥锁（排他） | 读写锁（读共享，写排他） | 互斥锁（排他） |
 | **作用范围** | 单进程 | 单进程 | 跨进程、跨服务器 |
 | **读并发** | ❌ 不允许多读 | ✅ 允许多个并发读 | ❌ 不允许多读 |
@@ -2433,7 +2467,7 @@ flowchart TD
 #### 💡 给你的实战建议
 
 | 你的情况 | 推荐方案 | 原因 |
-|----------|----------|------|
+|------|------|------|
 | 单机部署（1 个 Pod）保护对话历史 | `sync.Mutex` + `channel` | 高效、正确、零网络开销 |
 | 扩容后多 Pod，限制同一用户不能同时发起两个请求 | Redis 分布式锁 `user_agent_lock:{userId}`，TTL=10s | 全局生效、自动过期防死锁 |
 | 配置/缓存读取（读多写少） | `sync.RWMutex` | 读并发，性能远超 Mutex |
@@ -2443,7 +2477,7 @@ flowchart TD
 
 ---
 
-<a id="11-go-认证安全防时序攻击"></a>
+<a id="11-go-认证安全subtleconstanttimecompare-防时序攻击"></a>
 
 ## 11. Go 认证安全——subtle.ConstantTimeCompare 防时序攻击
 
@@ -2477,7 +2511,7 @@ if subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 这就暴露了可被利用的时间差：
 
 | 攻击者猜测 | 比较行为 | 耗时 |
-|-----------|---------|------|
+|------|------|------|
 | 第 1 个字节就错 | 立刻短路返回 | ~1ms |
 | 第 1 个字节对、第 2 个字节错 | 多比一个字节才返回 | ~2ms |
 | 前 N 个字节都对 | 比到第 N+1 个字节才返回 | ~N ms |
@@ -2504,7 +2538,7 @@ if subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 `subtle.ConstantTimeCompare` 的返回值是 `int` 类型（而非 `bool`）：
 
 | 返回值 | 含义 |
-|--------|------|
+|------|------|
 | `1` | 两段数据相等 |
 | `0` | 两段数据不相等 |
 
@@ -2515,7 +2549,7 @@ if subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 ### 五、总结对比
 
 | 维度 | `==` / `bytes.Equal` | `subtle.ConstantTimeCompare` |
-|------|---------------------|------------------------------|
+|------|------|------|
 | 比较方式 | 短路：遇第一个不同字节即返回 | 常数时间：完整遍历不提前返回 |
 | 执行耗时 | 与匹配前缀长度相关 | 与内容无关，固定 |
 | 安全性 | ❌ 易受时序攻击 | ✅ 抗时序攻击 |
@@ -2593,6 +2627,7 @@ fmt.Println(t.Kind())   // map
 接收任意类型的值（interface{}），返回一个 reflect.Value 类型的反射值对象。通过这个对象，你可以在运行时动态地获取值的类型、种类、具体内容，甚至修改它（如果可寻址）或调用其方法。
 
 #### 用法一：获取类型和值
+
 ```go
 type student struct {
 	Name string
@@ -2744,7 +2779,7 @@ newVal := newPtr.Interface()                 // 转为 interface{}，底层是 *
 逐步拆解：
 
 | 表达式 | 返回值 | 说明 |
-|--------|--------|------|
+|------|------|------|
 | `reflect.TypeOf(cfg)` | `reflect.Type` | 获取 `cfg` 的类型，假如是 `*MyConfig` |
 | `.Elem()` | `reflect.Type` | 获取指针指向的类型 `MyConfig` |
 | `reflect.New(T)` | `reflect.Value` | 创建指向 `T` 零值的指针，类型为 `*T` |
@@ -2805,7 +2840,7 @@ func LoadConfig(cfg interface{}) error {
 上面三个 API 混用了 `reflect.Type` 和 `reflect.Value`，这是反射里最容易混淆的两个概念：
 
 | | `reflect.Type` | `reflect.Value` |
-|---|---|---|
+|------|------|------|
 | 获取方式 | `reflect.TypeOf(x)` | `reflect.ValueOf(x)` |
 | 内容 | 只有类型元信息（Kind、字段、方法、tag） | 持有实际的值，可读写 |
 | 能否存值 | ❌ 无值 | ✅ 有值 |
@@ -2859,7 +2894,7 @@ pt := reflect.PtrTo(reflect.TypeOf(MyConfig{})) // *MyConfig 的 reflect.Type
 ### 九、总结
 
 | 表达式 | 作用 | 典型用途 |
-|--------|------|---------|
+|------|------|------|
 | `reflect.TypeOf(cfg)` | 获取类型元信息（动态类型） | 判断 Kind、遍历字段、读 tag |
 | `reflect.Ptr` | 指针类型的 Kind 常量 | 类型判断 |
 | `reflect.New(T).Interface()` | 在运行时根据类型动态创建一个新实例，并作为 interface{} 传递出去 | 反序列化、工厂、配置加载 |
@@ -2868,7 +2903,7 @@ pt := reflect.PtrTo(reflect.TypeOf(MyConfig{})) // *MyConfig 的 reflect.Type
 
 ---
 
-
+<a id="13-pkcs8-与-ed25519-详解"></a>
 
 ## 13. PKCS#8 与 Ed25519 详解
 
@@ -2940,7 +2975,7 @@ type PrivateKey []byte
 **其他语言 / 库的差异：**
 
 | 实现 | 私钥长度与结构 |
-|------|---------------|
+|------|------|
 | Go 标准库 | 64 字节（32 字节 Seed + 32 字节公钥） |
 | Libsodium / NaCl（C 库） | 64 字节（同上） |
 | RFC 8032 官方标准 | 建议私钥就是 32 字节的种子（Seed） |
@@ -3043,6 +3078,8 @@ priv, ok := k.(ed25519.PrivateKey)
 这段代码就是一个**解包器**：它把终端里 OpenSSL 生成的带有 PEM 信封的 PKCS#8 盒子拆开，从中安全地提取出用于签发 Access Token 的 Ed25519 私钥。
 
 ---
+
+<a id="14-go-context-的-key-为什么用空结构体ctxkey-的作用"></a>
 
 ## 14. Go context 的 Key 为什么用空结构体（ctxKey 的作用）
 
@@ -3149,6 +3186,8 @@ Go 官方团队在各种官方博客和最佳实践中都强调过：
 在强大的 Go 生态里，几乎每个合格的框架（如 gRPC、Gin 等）在把业务数据放进 context 时，都是这么写的。这就是标准写法，平时写业务也可以无脑照抄这个模式。
 
 ---
+
+<a id="15-go-函数式选项functional-options的使用场景与意义"></a>
 
 ## 15. Go 函数式选项（Functional Options）的使用场景与意义
 
@@ -3298,6 +3337,8 @@ NewServer(opts...)
 
 ---
 
+<a id="16-go-闭包closure及其使用场景与意义"></a>
+
 ## 16. Go 闭包（Closure）及其使用场景与意义
 
 #### 🔑 一句话理解
@@ -3409,9 +3450,60 @@ func main() {
 
 ---
 
+<a id="17-对称加密与非对称加密的区别及主要用处"></a>
+
+## 17. 对称加密与非对称加密的区别及主要用处
+
+### 问题
+
+对称加密和非对称加密有什么区别？各自的主要用处是什么？
+
+### 解答
+
+#### 一、对称加密
+
+**加密和解密使用同一个密钥**，发送方和接收方必须事先共享这把密钥。
+
+- **特点**：加解密速度快、计算开销小，适合处理大量数据；核心难点是密钥的安全分发。
+- **常见算法**：AES、DES、3DES、ChaCha20、SM4。
+- **主要用处**：
+  - 大量数据的加密（文件、磁盘、数据库字段）
+  - 数据传输加密（HTTPS 握手后实际传输数据、VPN 隧道）
+  - 数据库透明加密（TDE）、备份加密
+
+#### 二、非对称加密
+
+使用**一对密钥**：公钥（可公开）和私钥（必须保密）。公钥加密的数据只能用私钥解密；私钥签名后，用公钥可验签。
+
+- **特点**：安全性高、解决了密钥分发和身份认证问题，但加解密速度慢（约为对称加密的数百到上千倍）。
+- **常见算法**：RSA、ECC（ECDSA/ECDH）、SM2。
+- **主要用处**：
+  - 数字签名与身份认证（SSH 登录、代码签名、JWT 验签）
+  - 密钥交换（HTTPS/TLS 握手阶段安全协商出对称密钥）
+  - 加密少量关键数据
+
+#### 三、核心区别对比
+
+| 维度 | 对称加密 | 非对称加密 |
+|------|------|------|
+| 密钥数量 | 1 把（加解密相同） | 1 对（公钥 + 私钥） |
+| 速度 | 快 | 慢（约慢百倍到千倍） |
+| 密钥分发 | 困难，需安全通道 | 公钥可直接公开 |
+| 主要用途 | 加密大量数据 | 密钥交换、数字签名、认证 |
+| 常见算法 | AES、DES、3DES、ChaCha20 | RSA、ECC、SM2 |
+
+#### 四、实际如何结合使用（混合加密）
+
+生产环境通常**两者结合**：先用非对称加密安全地交换一把对称密钥，之后双方用这把对称密钥高速加密实际数据。最典型的例子就是 HTTPS/TLS 握手——证书（非对称）协商出会话密钥（对称），后续流量全部用对称加密传输。
+
+---
+
 ## 计算机网络相关
 
+<a id="1-什么是代理和反向代理"></a>
+
 ## 1. 什么是代理和反向代理
+
 #### 🎭 正向代理（Forward Proxy）：你的"代购"
 
 **生活场景：**
@@ -3531,7 +3623,7 @@ location /static/ {
 #### 🔄 两者对比
 
 | 维度 | 正向代理 | 反向代理 |
-|------|---------|---------|
+|------|------|------|
 | **服务对象** | 客户端 | 服务器 |
 | **隐藏对象** | 客户端身份 | 服务器地址 |
 | **位置** | 靠近客户端 | 靠近服务器 |
@@ -3574,6 +3666,7 @@ location /static/ {
 <a id="2-mcp-协议的两种传输方式sse-transport-streamable-http"></a>
 
 ## 2. MCP 协议的两种传输方式（SSE Transport / Streamable HTTP）
+
 #### 1. SSE Transport（/sse）
 
 ```
@@ -3616,7 +3709,10 @@ location /static/ {
 
 ---
 
+<a id="3-反代到后端为什么不用-http2"></a>
+
 ## 3. 反代到后端为什么不用 HTTP/2？
+
 ### 一、问题起源
 
 第 14 点的 nginx 反代配置里有一行 `proxy_http_version 1.1;`。直觉上 HTTP/2 比 HTTP/1.1 更新更好，是不是把它改成 `proxy_http_version 2;` 性能会更高？
@@ -3628,7 +3724,7 @@ location /static/ {
 nginx 的 `ngx_http_proxy_module` 里这个指令**只支持两个值**：
 
 | 值 | 含义 |
-|---|---|
+|------|------|
 | `1.0` | 默认值，老旧 |
 | `1.1` | 现代用法（支持 keepalive、chunked、Upgrade 等） |
 
@@ -3645,7 +3741,7 @@ nginx: [emerg] invalid value "2" in proxy_http_version
 截至 nginx 1.27.x（开源版）也**仍然不能**：
 
 | 协议 | 浏览器 → nginx | nginx → 后端 |
-|---|---|---|
+|------|------|------|
 | HTTP/2 | ✅ 完全支持（`listen 443 ssl http2;`） | ❌ `ngx_http_proxy_module` 不支持 |
 | HTTP/1.1 | ✅ | ✅（`proxy_http_version 1.1;`） |
 | gRPC（基于 HTTP/2） | 通过 `grpc_pass` 模块 | ✅ 但要走 `grpc_pass` 不是 `proxy_pass` |
@@ -3755,7 +3851,7 @@ location /grpc.YourService/ {
 ### 八、结论速查表
 
 | 问题 | 答案 |
-|---|---|
+|------|------|
 | `proxy_http_version` 能改成 `2` 吗？ | ❌ 不能，nginx 不支持这个值 |
 | 那能不能让 nginx 反代到后端走 HTTP/2？ | ❌ `ngx_http_proxy_module` 从未实现 |
 | HTTP/2 不是更好吗？ | 在浏览器↔nginx 段是的；在 nginx↔后端段反而更差 |
@@ -3763,6 +3859,8 @@ location /grpc.YourService/ {
 | 还能优化吗？ | 加 `upstream { keepalive 32; }` + `proxy_set_header Connection "";` 启用反代长连接 |
 
 ---
+
+<a id="4-什么是-websocket为什么有-http-了还要用-websocket"></a>
 
 ## 4. 什么是 WebSocket？为什么有 HTTP 了还要用 WebSocket？
 
@@ -3780,7 +3878,7 @@ HTTP 是**请求-响应**模型，也就是"客户端问一句、服务端答一
 在 WebSocket 出现之前，大家用过一些"曲线救国"的方案：
 
 | 方案 | 原理 | 问题 |
-|---|---|---|
+|------|------|------|
 | **短轮询**（Short Polling） | 客户端每隔 N 秒发一次 HTTP 请求问"有新消息吗？" | 实时性差、请求空转浪费带宽和 CPU |
 | **长轮询**（Long Polling） | 客户端发起 HTTP 请求后，服务端**不立即返回**，而是将请求挂起（hold），直到有新的数据到来或达到设定的超时时间（通常几十秒）才返回响应；客户端收到响应后**立即发起下一个请求**，形成持续的"请求-挂起-响应-再请求"循环 | 每次收到数据后要重新发起请求；服务端需要维持大量挂起连接 |
 | **HTTP 流**（Streaming / SSE） | 服务端保持响应流打开，持续 flush 数据 | 只能服务端 → 客户端**单向推送**，不能双向 |
@@ -3799,7 +3897,7 @@ HTTP 是**请求-响应**模型，也就是"客户端问一句、服务端答一
 ### 关键特性
 
 | 特性 | 说明 |
-|---|---|
+|------|------|
 | **全双工** | 客户端和服务端可以**同时**独立地向对方发消息，互不阻塞 |
 | **持久连接** | 一次握手，长期保持，直到任一方主动关闭 |
 | **低开销** | 帧头只有 **2~14 字节**，远小于 HTTP 头 |
@@ -3901,7 +3999,7 @@ sequenceDiagram
 ### 特性对比表
 
 | 维度 | HTTP | WebSocket |
-|---|---|---|
+|------|------|------|
 | 通信方向 | 客户端 → 服务端（单向发起） | 双向全双工 |
 | 连接模式 | 请求-响应，短周期 | 长连接持久化 |
 | 协议开销 | 每次数百字节 Header | 首次握手后每帧 2~14 字节 |
@@ -3928,7 +4026,7 @@ sequenceDiagram
 ### 六、典型应用场景
 
 | 场景 | 说明 |
-|---|---|
+|------|------|
 | 💬 **即时通讯** | 微信网页版、Slack、飞书聊天 |
 | 📈 **金融行情** | 股票、加密货币实时行情推送 |
 | 🎮 **在线游戏** | 多人对战的位置、动作同步 |
@@ -3957,9 +4055,10 @@ sequenceDiagram
    ```
 6. **wss 与 TLS**：生产环境务必使用 `wss://`，防止中间人窃听和劫持。
 
-
+<a id="5-什么是内网穿透"></a>
 
 ## 5. 什么是内网穿透
+
 #### 🚇 生活场景类比：小区里的"隧道快递员"
 
 想象你住在一个封闭式管理的住宅小区里：
@@ -4018,7 +4117,7 @@ IPv4 地址只有约 43 亿个，早已分配完毕。于是有了 NAT（网络�
 核心思路——**内网主动对外建立连接**：
 
 | 角色 | 位置 | 作用 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **frp 服务端 (frps)** | 公网云服务器 | 接收外部请求，作为中转站 |
 | **frp 客户端 (frpc)** | 你的内网电脑 | 主动连接服务端，维护一条长连接隧道 |
 | **外部用户** | 互联网任意位置 | 访问公网服务器的指定端口 |
@@ -4085,7 +4184,7 @@ ngrok http 5173      # 一键生成公网链接
 #### 📊 常用工具对比
 
 | 工具 | 是否需要自建服务器 | 优点 | 适合场景 |
-| :--- | :--- | :--- | :--- |
+|:------|:------|:------|:------|
 | **frp** | ✅ 需要 | 开源、高性能、支持 TCP/UDP/HTTP/HTTPS | 长期稳定使用 |
 | **ngrok** | ❌ 不需要 | 开箱即用、免费额度够临时用 | 快速调试、临时演示 |
 | **Tailscale** | ❌ 不需要 | 点对点加密、零配置虚拟组网 | 个人多设备组网 |
@@ -4099,6 +4198,8 @@ ngrok http 5173      # 一键生成公网链接
 2.  **带宽延迟**：数据要"绕道"公网服务器，带宽受限于中转服务器的配置
 3.  **单点依赖**：中转服务器一挂，所有隧道都断，生产环境建议配置高可用
 4.  **合规问题**：部分公司内网安全策略禁止穿透工具，使用前先确认
+
+<a id="6-sse流式传输的原理为什么流式输出用sse而不是websocket"></a>
 
 ## 6. SSE流式传输的原理（为什么流式输出用SSE而不是websocket）
 
@@ -4205,7 +4306,7 @@ flowchart TD
 ```
 
 | 维度 | SSE | WebSocket | 短轮询 | 长轮询 |
-|------|-----|-----------|--------|--------|
+|------|------|------|------|------|
 | **通信方向** | 单向（服务器→客户端） | 双向（全双工） | 单向（客户端→服务器） | 单向（客户端→服务器） |
 | **协议** | HTTP/1.1 | WebSocket（ws://） | HTTP | HTTP |
 | **连接方式** | 长连接 | 长连接（协议升级） | 短连接（每次新建） | 长连接（等待） |
@@ -4331,7 +4432,7 @@ LLM 流式输出的通信形态是"一问多答"的**单向推送**：客户端�
 **关键对比：**
 
 | 维度 | SSE | WebSocket |
-|------|-----|-----------|
+|------|------|------|
 | 通信方向 | 单向（服务器→客户端） | 全双工双向 |
 | 协议基础 | 标准 HTTP/1.1，无需升级 | 需 Upgrade 握手升级为独立协议 |
 | 实现复杂度 | 低（text/event-stream + flush） | 高（心跳、帧解析、连接状态机） |
@@ -4446,8 +4547,12 @@ flowchart LR
 
 ---
 
+<a id="7-dns-rebinding-攻击详解"></a>
+
 ## 7. DNS Rebinding 攻击详解
+
 ### 问题
+
 什么是 DNS Rebinding（DNS 重绑定）攻击？它是如何绕过浏览器同源策略、进而攻击内网服务的？
 
 ### 解答
@@ -4520,7 +4625,7 @@ steal();
 #### 防护方法
 
 | 防护手段 | 原理 | 适用场景 |
-|---------|------|---------|
+|------|------|------|
 | **服务端校验 Host 头** | 后端只接受白名单里的 `Host`，遇到 `evil.com` 直接拒绝 | 内网所有 HTTP 服务 |
 | **DNS 层过滤私有 IP** | DNS 服务器检测到解析结果是 `127.0.0.0/8`、`10.0.0.0/8`、`192.168.0.0/16` 等私有地址时拒绝返回 | 企业网关 / 本地 DNS |
 | **强制 HTTPS + 证书校验** | 内网服务使用 HTTPS，攻击者无法为 `evil.com` 提供匹配内网设备的合法证书 | 浏览器侧 |
@@ -4531,8 +4636,12 @@ steal();
 
 ---
 
+<a id="8-cors-攻击跨域资源共享配置不当详解"></a>
+
 ## 8. CORS 攻击（跨域资源共享配置不当）详解
+
 ### 问题
+
 什么是 CORS 攻击？CORS 不是浏览器用来"防止跨域"的安全机制吗，为什么还会被攻击？
 
 ### 解答
@@ -4607,7 +4716,7 @@ Access-Control-Allow-Credentials: true
 #### CORS 配置安全红线
 
 | 配置 | 是否安全 | 说明 |
-|------|---------|------|
+|------|------|------|
 | `Access-Control-Allow-Origin: *`（无凭证） | ⚠️ 一般安全 | 允许公开数据被任意源读，但**不能**携带 Cookie，私有接口不能用 |
 | `Access-Control-Allow-Origin: *` + `Credentials: true` | ❌ 危险/无效 | 浏览器会拒绝该组合，等于配置失效 |
 | **反射任意 `Origin` + `Credentials: true`** | ❌ **最危险** | 任何网站都能以受害者身份读数据 |
@@ -4646,8 +4755,12 @@ func cors(next http.Handler) http.Handler {
 
 ## 服务器应用部署
 
+<a id="1-服务器上编译基于-go-实现的后端代码并部署的流程"></a>
+
 ## 1. 服务器上编译基于 go 实现的后端代码并部署的流程
+
 ### 问题
+
 如何在服务器上编译基于 go 实现的后端代码并部署？
 
 ### 解答
@@ -4656,7 +4769,7 @@ func cors(next http.Handler) http.Handler {
 部署的核心流程可以总结为三个步骤，这是所有方案的基础。
 
 | 步骤 | 关键命令 / 操作 | 核心目的 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **1. 编译** | `GOOS=linux GOARCH=amd64 go build -o myapp` | 在你的 **本地电脑** 上，为 Linux 服务器编译出一个独立的、可直接运行的二进制文件 `myapp`。 |
 | **2. 传输** | ```bash<br>scp myapp user@your_server_ip:/path/to/deploy<br>``` | 将生成的二进制文件上传到云服务器上你指定的目录（如 `/home/ubuntu/myapp`）。 |
 | **3. 运行** | 通过 `systemd` 或 `Supervisor` 进行管理 | 让二进制文件在服务器后台持续、稳定地运行，并能在意外退出后自动重启。 |
@@ -4773,9 +4886,12 @@ sudo systemctl restart nginx
 
 ---
 
+<a id="2-服务器上编译基于-vue-实现的前端代码并部署的流程"></a>
 
 ## 2. 服务器上编译基于 vue 实现的前端代码并部署的流程
+
 ### 问题
+
 如何在服务器上编译基于 vue 实现的前端代码并部署？
 
 ### 解答
@@ -5038,9 +5154,6 @@ sudo cp -r dist/* /var/www/agently-vue/
 
 > 可将以上步骤写成脚本 `deploy.sh` 实现一键部署。
 
-
-
-
 ---
 
 ### 十、一键部署脚本（可选）
@@ -5082,7 +5195,7 @@ chmod +x deploy.sh
 ### 常见问题
 
 | 问题 | 解决方案 |
-|------|----------|
+|------|------|
 | 页面空白 | 检查 Nginx root 路径是否正确，`dist/` 中是否有 `index.html` |
 | API 请求 404 | 检查 Nginx 的 `/api/` 代理配置，确认后端服务（端口 8081）正在运行 |
 | SSE 流式不工作 | 确认 Nginx 配置了 `proxy_buffering off` |
@@ -5091,8 +5204,6 @@ chmod +x deploy.sh
 | 权限问题 | 确认 `/var/www/agently-vue` 目录属主为 `www-data` |
 
 ---
-
-
 
 <a id="3-前端项目部署到子路径xxx下的白屏问题排查与解决"></a>
 
@@ -5285,7 +5396,7 @@ news.domain.com     → proxy_pass http://127.0.0.1:8089/;
 ```
 
 | 维度 | 路径前缀（本场景） | 子域名 |
-|------|-------------------|--------|
+|------|------|------|
 | 证书 | 一张证书搞定所有服务 | 需泛域名证书或每个子域单独签 |
 | SPA 前端部署 | 需处理 base 路径（已踩过坑） | 前端可用根路径 `/`，更简单 |
 | Cookie/CORS | 天然同源，无跨域问题 | 跨子域可能需处理 Cookie domain/CORS |
@@ -5541,7 +5652,7 @@ location ^~ /github-webhook/ {
 ### 四、原方案 vs 新方案对比
 
 | 维度 | 原方案（单文件 `mynginx.conf`） | 新方案（include 分治） |
-|------|-------------------------------|----------------------|
+|------|------|------|
 | 文件规模 | 数百行，upstream/SSL/重定向/十几个 location 混在一起 | 主文件仅几十行骨架，各模块职责单一 |
 | 增删项目 | 每次都要改主文件，误改风险高 | 只增删 `sites-enabled/` 下对应文件，主文件不动 |
 | 可维护性 | 路由规则堆叠，定位困难 | 一个项目一个文件，语义完整、改动隔离 |
@@ -5604,9 +5715,12 @@ systemctl reload nginx   # 或 nginx -s reload
 
 ---
 
+<a id="6-jenkins-安装与后端服务部署流水线配置"></a>
+
 ## 6. Jenkins 安装与后端服务部署流水线配置
 
 ### 问题
+
 如何在 CentOS 8 服务器上安装 Jenkins，并配置一条后端服务的构建部署流水线，实现"拉代码 → 构建 → 部署 → 重启服务"的自动化？
 
 ### 解答
@@ -5690,7 +5804,7 @@ sudo journalctl -u jenkins -n 20 --no-pager
 #### 7. 常见坑与解决
 
 | 坑点 | 原因 | 解决方式 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | `dnf update` 报错 `Failed to download metadata` | CentOS 8 官方源已 EOL | 改用阿里云 Vault 镜像（见步骤 1） |
 | `No match for argument: java-21-openjdk` | 仓库中无 Java 21 包 | 手动下载 OpenJDK 21 解压安装（步骤 3） |
 | Jenkins 启动失败（Java 版本过低） | 系统默认 Java 11/17，不满足 Jenkins 2.568+ 要求 | 安装 Java 21 并配置 `JAVA_HOME` |
@@ -5760,7 +5874,7 @@ pipeline {
 #### 3. 关键说明
 
 | 步骤 | 操作 | 注意事项 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | 代码更新 | `checkout` 拉取代码 | `checkout` 会**自动处理首次 clone 和后续 pull**，无需写 `fileExists` 判断 |
 | 构建 | `dir` 进入 `cmd/server`，执行 `./bd.sh nucur` | 脚本需有执行权限（`chmod +x bd.sh`），生成的可执行文件位于当前目录 |
 | 部署 | `mv -f` 强制覆盖 | `-f` 强制覆盖，避免提示确认；若想用 `yes`，可改为 `yes | mv ...` |
@@ -5849,7 +5963,7 @@ fi
 `checkout scm` 是 Jenkins Pipeline 内置步骤，含义是：**使用当前任务配置中"源码管理"部分定义的参数（仓库地址、分支、凭证等）来拉取代码**，而不是在脚本里硬编码 URL。
 
 | 对比点 | 手写 `sh 'git clone ...'` | 使用 `checkout scm` |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | 凭证管理 | 需在脚本里处理密码/密钥，不安全 | 自动使用 Jenkins 界面配置的凭证 |
 | 分支选择 | 写死在脚本里 | 可灵活配置（多分支流水线自动识别） |
 | 可见性 | 操作隐藏在 Shell 脚本中 | 日志清晰显示检出进度，与构建记录绑定 |
@@ -5866,7 +5980,7 @@ fi
 **解决方式**：
 
 | 方法 | 说明 |
-| :--- | :--- |
+|:------|:------|
 | 方法一（推荐） | 进入 `系统管理 → 凭据 → 系统（System）` 域，重新添加凭据，`Scope` 选 `全局（Global）` |
 | 方法二 | 直接在 Pipeline 脚本中用 `credentialsId` 指定凭据 ID，绕过下拉框 |
 | 方法三 | 使用 `Pipeline script` 模式，在 `checkout` 中显式声明 `credentialsId` |
@@ -5930,11 +6044,12 @@ Secret **不在任务（Job/Pipeline）配置页里**，而是在 Jenkins 全局
 
 ---
 
-
+<a id="7-github-的-webhook-触发-jenkins-任务"></a>
 
 ## 7. GitHub 的 Webhook 触发 Jenkins 任务
 
 ### 问题
+
 如何实现"开发人员把代码 push 到 GitHub 后，Jenkins 自动拉取最新代码并触发构建 / 部署任务"？
 
 ### 解答
@@ -5962,7 +6077,7 @@ sequenceDiagram
 #### 二、为什么需要 Webhook（对比轮询）
 
 | 方式 | 原理 | 优缺点 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **轮询（Poll SCM）** | Jenkins 每隔一段时间（如 `*/5 * * * *`）主动问 GitHub"有没有新提交" | 简单，但实时性差、浪费请求 |
 | **Webhook（推送触发）** | GitHub 一有 push 就主动通知 Jenkins | 实时、精准、省资源，推荐 ✅ |
 
@@ -6030,7 +6145,7 @@ ssh ubuntu@your_server_ip 'sudo systemctl restart myapp'
 进入仓库 `Settings → Webhooks → Add webhook`，填写：
 
 | 配置项 | 填写内容 | 说明 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **Payload URL** | `https://你的jenkins域名/github-webhook/` | Jenkins 暴露的 Webhook 端点，**结尾斜杠不能少** |
 | **Content type** | `application/json` | 新版 Jenkins 推荐使用 JSON |
 | **Secret** | 自定义密钥（与 Jenkins 一致） | 用于 HMAC 签名校验，防止伪造请求 |
@@ -6076,7 +6191,7 @@ Jenkins 端校验逻辑（伪代码）：
 #### 八、常见问题排查
 
 | 问题 | 可能原因与解决 |
-| :--- | :--- |
+|:------|:------|
 | Webhook 返回 404 | Payload URL 少了结尾 `/`，应为 `/github-webhook/` |
 | Webhook 返回 403 / 签名校验失败 | Secret 与 Jenkins 配置不一致 |
 | 收不到触发 | 未勾选 `GitHub hook trigger for GITScm polling`；或分支不匹配 |
@@ -6087,11 +6202,12 @@ Jenkins 端校验逻辑（伪代码）：
 
 ---
 
-
+<a id="8-jenkins-与-systemd-的应用自启及端口冲突分析"></a>
 
 ## 8. Jenkins 与 systemd 的应用自启及端口冲突分析
 
 ### 问题
+
 在切换到 Jenkins 管理应用部署后：① 如何在 Jenkins 里设置服务器开机时自动启动应用？② 如果 Jenkins 设置了自启，那之前配置的 `systemctl enable app` 会不会在启动时产生端口冲突？
 
 ### 解答
@@ -6111,7 +6227,7 @@ sudo systemctl restart nucur
 **结论：应用的开机自启不应在 Jenkins 里设置，而是继续交给 systemd。** 需要做的是两层 `enable`：
 
 | 层级 | 命令 | 作用 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **应用层** | `sudo systemctl enable nucur` | 让 `nucur` 应用开机自启（之前已配过） |
 | **Jenkins 层** | `sudo systemctl enable jenkins` | 让 Jenkins 本身开机自启 |
 
@@ -6164,11 +6280,12 @@ nohup /opt/nucur/bin/nucur &
 
 ---
 
-
+<a id="9-jenkins-部署权限最佳实践sudoers-收紧与-user-nucur-运行时身份隔离"></a>
 
 ## 9. Jenkins 部署权限最佳实践：sudoers 收紧与 user-nucur 运行时身份隔离
 
 ### 问题
+
 在 Jenkins 自动化部署 nucur 服务时，`/opt/nucur` 各目录属主是 `user-nucur`，而 Jenkins 以 `jenkins` 用户运行，导致 `mv`、`chown` 等操作权限不足。有人会这样配置 sudo 白名单：
 
 ```text
@@ -6212,7 +6329,6 @@ Jenkins 构建完后直接 `cp`（不需要 sudo，这个目录归 jenkins 所�
 
 >注：这里有个细节问题。如果仅仅照上述方式配置 chown jenkins:jenkins /opt/nucur/staging，在流水线中构建时依然有可能遇到 “install: failed to access '/opt/nucur/staging/nucur.new': Permission denied” 这个权限问题。原因在于：操作 /opt/nucur/staging/ 目录时，不只在 "最终目标目录权限不够" 时出现，而是只要路径中任何一层父目录缺少执行（穿越）权限，也会报同样的错误。即，执行 ls -l 列出 /opt/nucur/staging 的权限外，还需保证 /opt 和 /opt/nucur 这两层目录也能对 jenkins 用户放通权限，这恰恰是最容易被漏查、也最常见的坑。
 >通常来说，执行 ls -l opt/nucur/ 时会看到 “drwxr-x---   5 user-nucur user-nucur 4096 Aug 25 17:06 /opt/nucur”，这表明 other 没有 x 权限），那么即使 staging 目录本身是 jenkins:jenkins 且权限正常，但 Jenkins 进程作为普通用户，压根走不到 /opt/nucur 里面，报错自然就是 Permission denied。大概率会踩这个坑。因此需要额外执行 “chmod o+x /opt/nucur”。
-
 
 **第 2 步：写一个固定逻辑的 root 部署脚本**
 
@@ -6295,7 +6411,7 @@ sudo chown root:root /opt/nucur/env/env.conf
 两个身份对应两个完全不同的信任域：
 
 | 维度 | `jenkins` 用户 | `user-nucur` 用户 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | 代表什么 | CI/CD 系统身份 | 业务进程运行时身份 |
 | 能触达什么 | GitHub SSH 部署密钥（可能不止 nucur 一个仓库）、Jenkins Credential Store、其他 job 的 workspace、受限 sudo 出口 | 只有 `/opt/nucur` 一棵目录树、`/sbin/nologin`、无 sudo |
 | 攻击入口 | Jenkinsfile 被改、Jenkins 凭证泄露、Jenkins 自身 0day | nucur 应用自身漏洞——尤其它接收用户上传文件（`uploads/`），这是 web 应用最常见的 RCE 入口（文件上传绕过、路径穿越、反序列化等） |
@@ -6318,7 +6434,7 @@ sudo chown root:root /opt/nucur/env/env.conf
 结合两轮问答，最终权限模型如下：
 
 | 目录/文件 | 属主 | 权限 | 理由 |
-| :--- | :--- | :--- | :--- |
+|:------|:------|:------|:------|
 | `/opt/nucur/bin/` | root:root | 755 | 不再给 user-nucur 写权限——进程运行时不需要改自己的二进制，即使被攻破也无法自我替换 |
 | `/opt/nucur/bin/nucur` | root:root | 750（user-nucur 所在组可读可执行） | 只有部署脚本（root）能覆盖它 |
 | `/opt/nucur/env/env.conf` | root:root | 600 | systemd 以 root 读取后注入子进程环境，user-nucur 无需文件系统读权限 |
@@ -6338,7 +6454,7 @@ jenkins 在整个 `/opt/nucur` 里，标准情况下唯一能写的地方就是 
 #### 七、小结
 
 | 项目 | 原方案（错误） | 推荐方案 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | sudo 授权命令 | 裸 `mv`/`chown`（无参数限制）+ `systemctl restart nucur` | 单一固定脚本 `deploy-nucur.sh`（零参数） |
 | 目标用户 | `(ALL)` | `(root)` |
 | 攻击面 | 任意文件读写 → 全机 root | 仅"安装 nucur 二进制 + 重启 nucur" |
@@ -6348,11 +6464,12 @@ jenkins 在整个 `/opt/nucur` 里，标准情况下唯一能写的地方就是 
 
 ---
 
-
+<a id="10-前端静态站点-jenkins-部署的权限与原子发布最佳实践"></a>
 
 ## 10. 前端静态站点 Jenkins 部署的权限与原子发布最佳实践
 
 ### 问题
+
 前端 `nucur-web` 的 Jenkins 部署脚本把打包产物部署到 `/opt/www/nucur`，为了让 CI 能写入，把该目录权限调整为 `drwxr-xr-x jenkins jenkins`。这样做是否标准？有哪些权限隐患？
 
 ### 解答
@@ -6422,7 +6539,7 @@ npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
 #### 三、结论
 
 | 维度 | 结论 |
-| :--- | :--- |
+|:------|:------|
 | 属主设计 | 给 jenkins 精确到**项目粒度**的目录属主（而非整个 `/opt/www`），对纯静态前端合理，无需像后端那样加 root 中转脚本 |
 | 关键修复 | 用**软链接原子切换**替代 `rm -rf + cp`，保证部署原子性与可回滚 |
 | 必要确认 | 父目录 `/opt/www` 必须 `root:root`、jenkins 不可写，否则隔离失效 |
@@ -6430,11 +6547,12 @@ npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
 
 ---
 
-
+<a id="11-docker-容器技术入门与常用命令及-demo-脚本"></a>
 
 ## 11. Docker 容器技术入门与常用命令及 Demo 脚本
 
 ### 问题
+
 Docker 是什么？它解决了什么问题？如何编写一个简单的 Docker 部署脚本？
 
 ### 解答
@@ -6448,7 +6566,7 @@ Docker 是一个容器化平台，它可以把应用程序及其所有依赖（�
 #### 二、Docker 存在的意义（解决了什么问题）
 
 | 传统部署的痛点 | Docker 的解决方式 |
-| :--- | :--- |
+|:------|:------|
 | 开发、测试、生产环境不一致，导致"这段代码在我机器上是好的" | 镜像里打包了完整运行环境，环境一致性得到保证 |
 | 虚拟机（VM）太重，启动慢、资源占用大 | 容器共享主机内核，秒级启动，资源占用小得多 |
 | 依赖冲突：不同应用需要不同版本的运行时/库 | 每个容器相互隔离，各自的依赖互不影响 |
@@ -6471,7 +6589,7 @@ Docker 是一个容器化平台，它可以把应用程序及其所有依赖（�
 #### 三、核心概念
 
 | 概念 | 说明 |
-| :--- | :--- |
+|:------|:------|
 | **镜像（Image）** | 只读模板，包含应用运行所需的一切，由多个只读层（Layer）叠加组成 |
 | **容器（Container）** | 镜像的运行实例，是镜像上加了一层可写层后启动的进程 |
 | **Dockerfile** | 一份文本文件，用指令描述"如何一步步构建出镜像" |
@@ -6627,11 +6745,12 @@ chmod +x deploy.sh
 
 ---
 
-
+<a id="12-nucur-服务-docker-化改造实战从-jenkinsfile-集成cgo-静态编译陷阱到镜像仓库选型"></a>
 
 ## 12. Nucur 服务 Docker 化改造实战：从 Jenkinsfile 集成、CGO 静态编译陷阱到镜像仓库选型
 
 ### 问题
+
 如何把一个原本"裸机部署"（编译二进制 → mv → systemctl restart）的 Go 后端服务，改造成 Docker 化交付？改造过程中有哪些容易踩的坑？
 
 ### 解答
@@ -6902,7 +7021,7 @@ fi
 **结论：Harbor 对个人项目偏"重"**——企业级多租户/RBAC/扫描功能用不上，还要额外运维一套服务。
 
 | 方案 | 适用场景 | 说明 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **Docker Hub** | 公开或个人私有仓库（免费额度内） | 最简单，`docker login` 即可用，但国内拉取速度一般 |
 | **GitHub Container Registry (ghcr.io)** | 源码在 GitHub 的项目 | 与 GitHub Actions/仓库天然集成，适合个人开源或私有 |
 | **云厂商个人版镜像仓库** | 国内部署、追求稳定与速度 | 阿里云/腾讯云等个人版免费，国内拉取快，适合国内生产 |
@@ -6913,11 +7032,12 @@ fi
 
 ---
 
-
+<a id="13-nucur-服务-docker-化时宿主机本地资源配置日志上传目录的挂载处理"></a>
 
 ## 13. Nucur 服务 Docker 化时宿主机本地资源（配置/日志/上传目录）的挂载处理
 
 ### 问题
+
 nucur 服务依赖宿主机的一些本地资源：`/opt/nucur/env/env.config`（环境变量配置，含数据库 DSN、配置开关等）、`/opt/nucur/log/`（生成的日志）、`/opt/nucur/uploads/`（用户上传的资源，通过 nginx 暴露路径访问）、`/opt/nucur/bin/nucur`（可执行二进制）。改用 Docker 后这些资源要如何处理？Docker 的价值是不是就是把应用及所有依赖环境全部打进镜像？
 
 ### 解答
@@ -6935,7 +7055,7 @@ Docker 打包的应是**构建时确定、不会变化**的部分（代码、运
 #### 二、按目录逐项处理
 
 | 路径 | 性质 | Docker 化处理方式 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | `/opt/nucur/bin/nucur` | 应用本身，构建产物 | ✅ 打进镜像（这是镜像该管的部分） |
 | `/opt/nucur/env/env.config` | 配置（含数据库 DSN 等敏感信息），随环境变化 | ❌ 不打进镜像，挂载进容器，且**只读挂载**防止误改 |
 | `/opt/nucur/log/` | 运行时产生的日志 | ❌ 不留在容器可写层，挂载到宿主机固定目录 |
@@ -7001,11 +7121,12 @@ nginx 跑在宿主机上（非容器化），直接配置 `location /uploads/ { 
 
 ---
 
-
+<a id="14-jenkins-访问-docker-daemon-的权限方案与安全权衡"></a>
 
 ## 14. Jenkins 访问 Docker Daemon 的权限方案与安全权衡
 
 ### 问题
+
 服务器装好 Docker 后，要打通 GitHub → Jenkins → Docker 链路，是否需要执行 `sudo usermod -aG docker jenkins`？不配置会怎样？有哪些更安全的替代方案？
 
 ### 解答
@@ -7060,7 +7181,7 @@ docker run -v /:/host -it alpine chroot /host sh
 #### 四、方案对比
 
 | 方案 | 安全性 | 实施成本 | 说明 |
-| :--- | :--- | :--- | :--- |
+|:------|:------|:------|:------|
 | A. sudo 白名单指定 docker 命令 | 低（本质仍是变相 root） | 低 | 只让操作可审计，不能真正限权 |
 | B. docker-socket-proxy | 中（能屏蔽 exec/swarm/secrets 等危险 API） | 中 | 无法阻止 `docker run -v /:/host`，因为部署阶段本身就需要 `-v` |
 | C. Rootless Docker | 高（真正的权限隔离） | 中高 | 推荐正解，一次配置长期收益 |
@@ -7109,11 +7230,12 @@ environment {
 
 ---
 
-
+<a id="15-jenkins-公网暴露收敛与管理入口安全"></a>
 
 ## 15. Jenkins 公网暴露收敛与管理入口安全
 
 ### 问题
+
 Jenkins 未在 nginx 配置 8086 映射，但在云安全组里对 `0.0.0.0/0` 开放了 8086（为了 GitHub 回调）。这是否等于把 Jenkins 暴露在公网？还能不能做 `usermod -aG docker jenkins`？收敛后是否就无法管理流水线了？
 
 ### 解答
@@ -7152,7 +7274,7 @@ GitHub → nginx (443, HTTPS) → 127.0.0.1:8086 (Jenkins，只监听本地/内�
 核心思路：把"能管理"和"对全公网可见"拆开——保留自己的访问能力，同时把其他人挡在外面。
 
 | 方案 | 体验 | 安全性 | 场景 |
-| :--- | :--- | :--- | :--- |
+|:------|:------|:------|:------|
 | A. nginx 按固定 IP 白名单 | 直接打开 URL | 中（依赖 IP 不变） | 出口 IP 固定 |
 | B. SSH 隧道（本地转发） | 先开隧道，再 localhost 访问 | 高 | ⭐ 个人项目最省心 |
 | C. VPN（Tailscale/WireGuard） | 一次配置，像内网访问 | 高 | 多设备/多地访问 |
@@ -7199,7 +7321,7 @@ location /github-webhook/ {
 #### 四、小结
 
 | 维度 | 结论 |
-| :--- | :--- |
+|:------|:------|
 | 暴露面 | `0.0.0.0/0` 开放 8086 且无反代 = 全公网暴露，判断正确 |
 | 操作顺序 | 先收敛暴露面，**再**考虑 `usermod` 或 Rootless Docker，顺序不能反 |
 | 最优收敛 | nginx 反代 + 只监听内网 + webhook Secret + 撤掉安全组 8086 |
@@ -7208,11 +7330,12 @@ location /github-webhook/ {
 
 ---
 
-
+<a id="16-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案"></a>
 
 ## 16. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案
 
 ### 问题
+
 如何落地「nginx 接管公网入口、Jenkins 本体完全不直接暴露」的方案？给出可执行的完整步骤。
 
 ### 解答
@@ -7373,7 +7496,7 @@ Content type 选 `application/json`，之前配置的 Secret 保持不变（建�
 #### 第六步：调整安全组
 
 | 端口 | 来源 | 操作 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | 8086 | `0.0.0.0/0` / `::/0` | 删除（Jenkins 已只监听本机，规则不再需要） |
 | 443 | `0.0.0.0/0` / `::/0` | 保留/新增（对外提供 HTTPS） |
 | 80 | `0.0.0.0/0` / `::/0` | 保留（certbot 续期校验 + http→https 跳转） |
@@ -7409,11 +7532,12 @@ curl -I https://jenkins.yourdomain.com/
 
 ---
 
-
+<a id="17-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡"></a>
 
 ## 17. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡
 
 ### 问题
+
 对于个人开发的单服务器应用（如 nucur 这种 Go 项目），用 Docker 是不是显得 "杀鸡焉用牛刀"？其实 github + jenkins 就已足够？
 
 ### 解答
@@ -7461,7 +7585,7 @@ Jenkins 流水线简化为：`go build → scp 到目标路径 → systemctl res
 回头看你之前的 nginx 配置（`www.mild-juan-lab.com` 这个 server 块下同时有 `/agently/`、`/hwan/`、`/chunhua/`、`/nucur/` 多个路径），说明这台机器跑着**多个不同的个人项目**，不是只有 nucur。此时"要不要用容器"应拆开看、按项目类型分别评估，而非一刀切：
 
 | 场景 | 建议 |
-| :--- | :--- |
+|:------|:------|
 | nucur 是纯 Go 项目 | 直接编译二进制 + systemd，不需要 Docker |
 | 其他项目是 Node/Python 等依赖包管理的语言 | Docker 的"环境隔离"价值仍在，尤其多项目要求不同 Node/Python 版本时，裸机装多版本运行时会很痛苦 |
 | 未来项目数继续增多，端口/进程管理变复杂 | 容器"资源隔离 + 统一管理"会重新变有价值，但现阶段几个项目手动管理端口完全够用 |
@@ -7483,11 +7607,12 @@ Jenkins 流水线简化为：`go build → scp 到目标路径 → systemctl res
 
 ---
 
-
+<a id="18-kubernetes-入门它因何出现解决了什么问题"></a>
 
 ## 18. Kubernetes 入门：它因何出现、解决了什么问题
 
 ### 问题
+
 详细介绍 Kubernetes（K8s）：它为什么会出现？解决了哪些问题？
 
 ### 解答
@@ -7501,7 +7626,7 @@ Kubernetes（常缩写为 K8s，k 和 s 之间有 8 个字母）是一个开源�
 可以把二者关系类比：
 
 | 角色 | 类比 | 职责 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | Docker（容器运行时） | 工厂里的"单个工人" | 把应用打包成镜像、在单机上启动/停止容器 |
 | Kubernetes | "车间主任 + 排班系统" | 决定每个容器去哪台机器、挂了自动补、流量怎么分发、扩缩容怎么调 |
 
@@ -7541,7 +7666,7 @@ K8s 不是凭空诞生的，而是云计算和微服务演进到一定阶段后�
 #### 三、它解决了哪些问题
 
 | 问题域 | 没有 K8s 时 | K8s 如何解决 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **调度与资源利用** | 人工挑机器、资源碎片严重、忙闲不均 | 调度器按资源请求自动选节点，提升集群整体利用率 |
 | **高可用 / 自愈** | 容器挂了要人工重启，机器宕机服务中断 | 控制器持续比对"期望状态 vs 实际状态"，副本挂了自动重建、迁移 |
 | **弹性伸缩** | 大促前手动加机器，过后忘回收浪费钱 | 支持基于 CPU/内存或自定义指标的 HPA 自动扩缩容 |
@@ -7559,7 +7684,7 @@ K8s 不是凭空诞生的，而是云计算和微服务演进到一定阶段后�
 #### 四、核心概念速览（与前面章节关联）
 
 | 概念 | 一句话解释 | 类比 |
-| :--- | :--- | :--- |
+|:------|:------|:------|
 | **Pod** | K8s 最小调度单位，一个 Pod 可含 1~n 个紧密协作的容器（共享网络/存储） | 一个"应用进程组"，比单容器大、比机器小 |
 | **Node** | 集群里的一台工作机器（物理机或虚拟机） | 车间里的一台机床 |
 | **Cluster** | 一组 Node + 控制面（control plane）组成的整体 | 整个车间 |
@@ -7584,13 +7709,14 @@ K8s 不是凭空诞生的，而是云计算和微服务演进到一定阶段后�
 
 ---
 
-
-
 ## 服务器运维相关
+
+<a id="1-linux-命令行提示符解析"></a>
 
 ## 1. Linux 命令行提示符解析
 
 ### 问题
+
 在 Linux 系统中，输入命令行的前面那一堆 `[xxx@yyy ~]` 的含义是什么？
 
 ### 解答
@@ -7642,8 +7768,12 @@ export PS1="[\u@\h \W]\$ "
 
 ---
 
+<a id="2-如何查看和修改主机名"></a>
+
 ## 2. 如何查看和修改主机名
+
 ### 问题
+
 如何在 Linux 系统中查看和修改主机名？
 
 ### 解答
@@ -7766,8 +7896,12 @@ sudo vim /etc/sysconfig/network
 
 ---
 
+<a id="3-hostnamectl-命令的工作原理"></a>
+
 ## 3. hostnamectl 命令的工作原理
+
 ### 问题
+
 利用 `sudo hostnamectl set-hostname new-hostname` 更改服务器名称的本质是修改 `/etc/hostname` 文件么？
 
 ### 解答
@@ -7831,8 +7965,12 @@ hostnamectl status
 
 ---
 
+<a id="4-利用终端工具连接云服务器后终端提示符显示为-bash-52-这种格式的原因"></a>
+
 ## 4. 利用终端工具连接云服务器后，终端提示符显示为 "bash-5.2$" 这种格式的原因
+
 ### 问题
+
 为什么终端工具连接云服务器后，输入命令的地方显示 `bash-5.2$` 这种格式？
 
 ### 解答
@@ -7951,8 +8089,12 @@ source ~/.bashrc
 
 ---
 
+<a id="5-如何查看云服务器的基本信息"></a>
+
 ## 5. 如何查看云服务器的基本信息
+
 ### 问题
+
 拿到一台新的云服务器后，如何查看这台服务器的基本信息？
 
 ### 解答
@@ -8176,8 +8318,12 @@ chmod +x system_info.sh
 
 ---
 
+<a id="6-新云服务器的必要基础配置"></a>
+
 ## 6. 新云服务器的必要基础配置
+
 ### 问题
+
 在拿到一台新的云服务器时，要做哪些必要的基础配置？
 
 ### 解答
@@ -8503,8 +8649,12 @@ sudo fail2ban-client status
 
 ---
 
+<a id="7-ssh-免密登录的原理"></a>
+
 ## 7. SSH 免密登录的原理
+
 ### 问题
+
 SSH 免密登录是如何工作的？请用生动且直观的例子来解释其原理。
 
 ### 解答
@@ -8706,7 +8856,7 @@ ssh username@192.168.1.100
 **为什么免密登录比密码更安全？**
 
 | 对比项 | 密码登录 | 密钥登录 |
-|--------|---------|---------|
+|------|------|------|
 | **暴力破解** | ❌ 容易被暴力破解 | ✅ 几乎不可能（4096位密钥） |
 | **网络传输** | ❌ 密码可能被中间人截获 | ✅ 私钥从不传输 |
 | **唯一性** | ❌ 可能使用弱密码 | ✅ 每个密钥对独一无二 |
@@ -8881,8 +9031,12 @@ sudo systemctl restart sshd
 
 ---
 
+<a id="8-服务器防火墙详解"></a>
+
 ## 8. 服务器防火墙详解
+
 ### 问题
+
 什么是防火墙？服务器上开启和关闭防火墙的目的和作用是什么？
 
 ### 解答
@@ -8987,7 +9141,7 @@ sudo systemctl restart sshd
 **为什么要开启防火墙？**
 
 | 场景 | 没有防火墙 | 有防火墙 |
-|------|-----------|---------|
+|------|------|------|
 | **SSH 服务** | 任何人都能尝试连接 | 只允许指定 IP 或全部拒绝 |
 | **数据库** | 可能被外部直接访问 | 只允许本地访问 |
 | **未知漏洞** | 服务直接暴露 | 端口被拦截，无法利用 |
@@ -9350,8 +9504,12 @@ sudo ufw reset
 
 ---
 
+<a id="9-postgresql-安装与配置centos-8"></a>
+
 ## 9. PostgreSQL 安装与配置（CentOS 8）
+
 ### 问题
+
 如何在 CentOS 8 上安装、初始化并配置 PostgreSQL，使其支持远程连接？
 
 ### 解答
@@ -9520,12 +9678,12 @@ psql -U appuser -d appdb -h 127.0.0.1 -W
 
 ---
 
-
 ---
 
 <a id="10-pgvector-扩展安装centos-8-postgresql-16"></a>
 
 ## 10. pgvector 扩展安装（CentOS 8 + PostgreSQL 16）
+
 ### 背景
 
 pgvector 是 PostgreSQL 的向量相似度搜索扩展，用于支持 RAG（检索增强生成）等 AI 场景。在 CentOS 8 + PostgreSQL 16 环境下安装需要从源码编译，过程中会遇到若干依赖问题，以下为完整流程及问题处理记录。
@@ -9684,8 +9842,12 @@ sudo -u postgres psql -d 你的数据库名 -c "SELECT extname, extversion FROM 
 
 ---
 
+<a id="11-查看云服务器运行状态的常用命令速查"></a>
+
 ## 11. 查看云服务器运行状态的常用命令速查
+
 ### 问题
+
 查看云服务器运行状态有哪些命令？比如查看内存使用情况、网络带宽等数据。
 
 ### 解答
@@ -9697,7 +9859,7 @@ Linux 云服务器的运行状态排查可以按 **CPU / 内存 / 磁盘 / 网�
 ### 一、系统整体概览
 
 | 命令 | 作用 | 备注 |
-|---|---|---|
+|------|------|------|
 | ⭐ `top` | 实时进程 + CPU + 内存动态视图 | 按 `q` 退出，按 `M` 按内存排序，`P` 按 CPU 排序 |
 | ⭐ `htop` | `top` 的彩色增强版，可鼠标操作 | 需要 `yum/apt install htop`，强烈推荐 |
 | ⭐ `uptime` | 一行看负载：运行时长 + 1/5/15 分钟 load average | load 超过 CPU 核数就要警惕 |
@@ -9718,7 +9880,7 @@ load average: 0.85, 1.20, 1.55
 ### 二、CPU 使用情况
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `top` 后按 `1` | 展开显示每个 CPU 核的使用率 |
 | ⭐ `mpstat -P ALL 2` | 每 2 秒刷新每个 CPU 核的详细占用（`%usr`/`%sys`/`%iowait`/`%idle`） |
 | `vmstat 2` | 2 秒刷新一次：进程队列、内存、swap、IO、CPU 综合 |
@@ -9739,7 +9901,7 @@ load average: 0.85, 1.20, 1.55
 ### 三、内存使用情况
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `free -h` | 一行看总量/已用/可用/swap，`-h` 是人类可读单位 |
 | ⭐ `free -h -s 2` | 每 2 秒刷新一次 |
 | `vmstat 2` | 观察 swap 换入换出（`si`/`so`），非 0 就说明内存紧张 |
@@ -9766,7 +9928,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 #### 4.1 空间维度
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `df -h` | 各文件系统的容量/已用/可用/挂载点 |
 | ⭐ `df -i` | 查看 **inode 使用率**（inode 满了也会写不进去，容易忽视！） |
 | ⭐ `du -sh *` | 当前目录下每项占用大小 |
@@ -9777,7 +9939,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 #### 4.2 IO 性能维度
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `iostat -x 2` | 每 2 秒刷新磁盘 IO：吞吐、IOPS、await、%util |
 | ⭐ `iotop` | 按进程看谁在读写磁盘（需 root） |
 | `pidstat -d 2` | 按进程维度的 IO 统计 |
@@ -9795,7 +9957,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 #### 5.1 连通性 & 配置
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `ip a` / `ifconfig` | 网卡列表和 IP 地址 |
 | ⭐ `ip r` / `route -n` | 路由表 |
 | `ping <host>` | 连通性 + 延迟 |
@@ -9805,7 +9967,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 #### 5.2 带宽 & 流量 ⭐
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `iftop -i eth0` | 实时看**每个连接**的带宽占用（需 root，最常用） |
 | ⭐ `nload eth0` | 简洁的入/出带宽实时图 |
 | ⭐ `sar -n DEV 2` | 按网卡统计收发速率（`rxkB/s`、`txkB/s`） |
@@ -9816,7 +9978,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 #### 5.3 连接 & 端口
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `ss -tnlp` | 看**监听中**的 TCP 端口和对应进程（比 netstat 快很多） |
 | ⭐ `ss -tan` | 看所有 TCP 连接状态 |
 | ⭐ `ss -s` | 连接总数摘要（各种状态数量） |
@@ -9833,7 +9995,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 #### 5.4 抓包
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | `tcpdump -i eth0 -nn port 80` | 抓 80 端口流量 |
 | `tcpdump -i eth0 -w cap.pcap` | 抓包存文件，回本地用 Wireshark 分析 |
 
@@ -9842,7 +10004,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 ### 六、进程排查
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | ⭐ `ps aux` / `ps -ef` | 所有进程快照 |
 | ⭐ `ps aux --sort=-%cpu \| head` | CPU Top N |
 | ⭐ `ps aux --sort=-%mem \| head` | 内存 Top N |
@@ -9856,7 +10018,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 ### 七、日志 & 内核事件
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | `dmesg -T \| tail -50` | 内核日志（OOM、硬盘错误、网卡 down 都在这） |
 | `journalctl -xe` | systemd 全局日志 |
 | `journalctl -u nginx -f` | 跟踪某个服务的日志 |
@@ -9894,7 +10056,7 @@ dmesg -T | tail -30
 各家云厂商都提供了 **云监控（Cloud Monitor）** 面板，比命令行更适合看**历史趋势**和**告警**：
 
 | 云厂商 | 监控平台 | Agent 命令 |
-|---|---|---|
+|------|------|------|
 | 腾讯云 | 云监控 CM | `barad-agent`（自动安装） |
 | 阿里云 | 云监控 CloudMonitor | `cloudmonitor` |
 | 华为云 | 云监控 CES | `telescope` |
@@ -9916,8 +10078,12 @@ dmesg -T | tail -30
 
 ---
 
+<a id="12-journalctl-单个服务日志过多的清理与重置方法"></a>
+
 ## 12. journalctl 单个服务日志过多的清理与重置方法
+
 ### 问题
+
 `journalctl -u [servicename]` 的日志太多了，怎么重置？
 
 ### 解答
@@ -9931,7 +10097,7 @@ dmesg -T | tail -30
 这是最常见也最安全的做法 —— **不删日志，只是让视图聚焦到最新**。
 
 | 命令 | 作用 |
-|---|---|
+|------|------|
 | `journalctl -u 服务名 -f` | 实时追踪，仅显示新日志，不加载历史 |
 | `journalctl -u 服务名 -n 50` | 只看最近 50 行 |
 | `journalctl -u 服务名 --since "1 hour ago"` | 从 1 小时前开始 |
@@ -10018,7 +10184,7 @@ sudo vim /etc/logrotate.d/yourapp
 ### 三种方式对比
 
 | 方式 | 影响范围 | 是否删除历史 | 适用场景 |
-|---|---|---|---|
+|------|------|------|------|
 | **一、只看最新** | 无 | ❌ 不删 | 日常排查，只想聚焦最新事件 |
 | **二、vacuum 清理** | **全部服务** | ✅ 全删 | 磁盘紧张、系统日志占用过大 |
 | **三、独立到文件** | 单个服务 | ✅ 可单独清空 | 需要长期单独管理某个服务日志 |
@@ -10052,8 +10218,12 @@ sudo rm /var/log/yourapp.log
 
 ---
 
+<a id="13-在云服务器上把应用注册为-systemd-系统级服务"></a>
+
 ## 13. 在云服务器上把应用注册为 systemd 系统级服务
+
 ### 问题
+
 如何在云服务器上把某个应用注册为系统级服务（以 `mildlab` 为例）？unit 文件各字段含义是什么？如何设置开机自启、启动、重启、关闭？还有什么需要补充的？
 
 ### 解答
@@ -10104,7 +10274,7 @@ WantedBy=multi-user.target
 #### 2.1 `[Unit]` 段：元信息与启动依赖
 
 | 字段 | 含义 |
-|---|---|
+|------|------|
 | `Description=` | 人类可读的服务描述，`systemctl status` 和 `journalctl` 都会显示 |
 | `After=xxx.target` | 启动**顺序**依赖：本服务在 xxx **之后**启动。**只管顺序，不保证 xxx 一定启动** |
 | `Wants=xxx.service` | **弱依赖**：会拉起 xxx，但 xxx 失败不影响本服务 |
@@ -10131,7 +10301,7 @@ After=network-online.target
 **（1）`Type=` 进程类型**（决定 systemd 如何判定「启动成功」）：
 
 | 值 | 含义 | 适用场景 |
-|---|---|---|
+|------|------|------|
 | ⭐ `simple` | ExecStart 启动的进程本身就是主进程，不 fork | 大多数 Go / Python / Node.js 应用 |
 | `exec` | 类似 simple，等 execve() 成功才算就绪 | 更精确的现代应用 |
 | `forking` | 主进程 fork 出子进程后自己退出，systemd 跟踪子进程 | 传统守护进程（老式 nginx、mysqld） |
@@ -10169,7 +10339,7 @@ After=network-online.target
 **（5）`Restart=` + `RestartSec=` 崩溃自动重启** ⭐：
 
 | `Restart=` 值 | 含义 |
-|---|---|
+|------|------|
 | `no`（默认） | 从不重启 |
 | ⭐ `always` | 任何情况退出都重启（含正常退出） |
 | `on-failure` | **仅在异常退出时重启**（多数场景推荐） |
@@ -10188,7 +10358,7 @@ After=network-online.target
 **（6）`StandardOutput=` / `StandardError=` 日志去向**：
 
 | 值 | 含义 |
-|---|---|
+|------|------|
 | ⭐ `journal` | 输出到 journald，用 `journalctl -u xxx` 查看（默认推荐） |
 | `null` | 丢弃 |
 | `file:/path/to/log` | 写到文件（每次启动会**覆盖**） |
@@ -10198,7 +10368,7 @@ After=network-online.target
 **（7）其他常用字段**：
 
 | 字段 | 用途 |
-|---|---|
+|------|------|
 | `Environment="KEY=VALUE"` | 设置环境变量 |
 | `EnvironmentFile=/etc/mildlab/env` | 从文件加载环境变量（改配置不用改 unit） |
 | `LimitNOFILE=65535` | 文件描述符上限（高并发服务必设） |
@@ -10212,7 +10382,7 @@ After=network-online.target
 **安全加固字段**（生产推荐）：
 
 | 字段 | 作用 |
-|---|---|
+|------|------|
 | `NoNewPrivileges=true` | 禁止提权 |
 | `ProtectSystem=strict` | `/usr`、`/boot` 只读 |
 | `ProtectHome=true` | 隐藏 `/home` |
@@ -10369,7 +10539,7 @@ sudo systemctl restart mildlab
 #### 4.6 常见排错
 
 | 现象 | 排查方向 |
-|---|---|
+|------|------|
 | `systemctl start` 后立刻 failed | `journalctl -u mildlab -n 50` 看具体错误；多为路径错、权限错、端口占用 |
 | `Failed to load environment files` | `EnvironmentFile` 路径写错 |
 | 修改后不生效 | 忘了 `daemon-reload` |
@@ -10430,8 +10600,12 @@ WantedBy=multi-user.target
 
 ---
 
+<a id="14-为什么生产环境中要用低权限用户跑业务进程"></a>
+
 ## 14. 为什么生产环境中要用低权限用户跑业务进程
+
 ### 问题
+
 在 systemd unit 中经常看到「不要用 root 跑业务进程，应该创建专用低权限用户」这类建议。为什么必须这么做？背后的原理是什么？
 
 ### 解答
@@ -10447,7 +10621,7 @@ WantedBy=multi-user.target
 一旦业务进程被攻破（RCE、反序列化漏洞、SQL 注入拿到 shell 等），攻击者就会**继承这个进程的所有权限**。于是问题变成了：**你希望攻击者拿到什么级别的权限？**
 
 | 运行身份 | 被攻破后攻击者能做什么 |
-|---|---|
+|------|------|
 | **root** | 🔴 读所有文件（含 `/etc/shadow`）、装后门、加内核模块、改防火墙、擦日志……**整机沦陷** |
 | **专用低权限用户 mildlab** | 🟢 只能读写 `/opt/mildlab/`、只能杀自己的进程，系统文件动不了、其他服务动不了 |
 
@@ -10625,8 +10799,12 @@ AmbientCapabilities=CAP_SYS_PTRACE   # 或 CAP_NET_RAW
 
 ---
 
+<a id="15-云服务器上查看当前有哪些用户"></a>
+
 ## 15. 云服务器上查看当前有哪些用户
+
 ### 问题
+
 云服务器上查看当前有哪些用户？
 
 ### 解答
@@ -10640,7 +10818,7 @@ AmbientCapabilities=CAP_SYS_PTRACE   # 或 CAP_NET_RAW
 这些命令告诉你「谁正在操作这台机器」，信息来源主要是 `/var/run/utmp`。
 
 | 命令 | 作用 | 典型输出 |
-|---|---|---|
+|------|------|------|
 | `who` | 显示当前登录的用户名、终端、登录时间、来源 IP | `root pts/0 2026-07-10 10:32 (1.2.3.4)` |
 | `w` | 更详细：用户 + 当前命令 + 系统负载（load average） | 包含 IDLE、JCPU、PCPU、WHAT 列 |
 | `users` | 仅列出当前登录用户名（去重） | `root ubuntu` |
@@ -10748,7 +10926,7 @@ getent group wheel               # CentOS/RHEL：wheel 组成员
 ### 六、一张表快速回忆
 
 | 需求 | 命令 |
-|---|---|
+|------|------|
 | 现在谁在登录 | `who` / `w` / `users` |
 | 历史登录 | `last` / `lastlog` |
 | 所有账号 | `cat /etc/passwd` / `cut -d: -f1 /etc/passwd` |
@@ -10766,8 +10944,12 @@ getent group wheel               # CentOS/RHEL：wheel 组成员
 
 ---
 
+<a id="16-查看与回收指定用户的-sudo-权限"></a>
+
 ## 16. 查看与回收指定用户的 sudo 权限
+
 ### 问题
+
 1. 如何查看云服务器上某个用户（如 `yan`、`lyy`）是否拥有 sudo 权限？
 2. 如何将一个已有 sudo 权限的用户降级为普通用户？
 
@@ -10791,7 +10973,7 @@ sudo -l -U lyy
 **输出解读**：
 
 | 输出 | 含义 |
-|---|---|
+|------|------|
 | `User yan is not allowed to run sudo on <host>.` | 🟢 **无** sudo 权限 |
 | `User lyy may run the following commands ...` + `(ALL) ALL` | 🔴 **完整** sudo 权限（可以任意用户身份执行任意命令） |
 | `(ALL) /usr/bin/systemctl restart nginx` 等特定命令 | 🟡 **部分** sudo 权限 |
@@ -10964,7 +11146,7 @@ sudo -l -U lyy
 ### 七、📌 一张表快速回忆
 
 | 需求 | 命令 |
-|---|---|
+|------|------|
 | 看某用户有无 sudo | `sudo -l -U <user>` |
 | 定位直接规则 | `sudo grep -rE "^\s*<user>\b" /etc/sudoers /etc/sudoers.d/` |
 | 判断是否依靠组 | `groups <user>` 、`getent group wheel\|sudo` |
@@ -10983,8 +11165,12 @@ sudo -l -U lyy
 
 ---
 
+<a id="17-如何给一个用户赋予-sudo-权限"></a>
+
 ## 17. 如何给一个用户赋予 sudo 权限
+
 ### 问题
+
 如何给云服务器上的一个用户（例如 `yan`）赋予 sudo 权限？
 
 ### 解答
@@ -11007,7 +11193,7 @@ grep -E "^%wheel|^%sudo" /etc/sudoers
 ```
 
 | 输出 | 含义 | 典型发行版 |
-|---|---|---|
+|------|------|------|
 | 包含 `%wheel ALL=(ALL) ALL` | 用 **wheel 组** | CentOS / RHEL / Rocky / AlmaLinux / openSUSE |
 | 包含 `%sudo ALL=(ALL:ALL) ALL` | 用 **sudo 组** | Ubuntu / Debian |
 | 两个都没 | 默认无组规则 | 需走方法二 |
@@ -11194,7 +11380,7 @@ sudo -l -U yan
 ### 七、📌 一张表快速回忆
 
 | 需求 | 命令 |
-|---|---|
+|------|------|
 | 看默认管理组 | `grep -E "^%wheel\|^%sudo" /etc/sudoers` |
 | 加入 wheel | `sudo usermod -aG wheel <user>` |
 | 加入 sudo | `sudo usermod -aG sudo <user>` |
@@ -11214,8 +11400,12 @@ sudo -l -U yan
 
 ---
 
+<a id="18-查看云服务器存储空间使用情况的运维命令速查"></a>
+
 ## 18. 查看云服务器存储空间使用情况的运维命令速查
+
 ### 问题
+
 如何查看云服务器的存储空间使用情况？包括：整体磁盘/分区使用情况、指定目录的占用、查找大文件与大目录等常用运维命令有哪些？
 
 ### 解答
@@ -11227,7 +11417,7 @@ sudo -l -U yan
 ### 一、🧱 先厘清几个基础概念
 
 | 概念 | 含义 | 常用命令 |
-|---|---|---|
+|------|------|------|
 | **块设备（block device）** | 物理/云盘设备，如 `/dev/vda`、`/dev/nvme0n1` | `lsblk`、`fdisk -l` |
 | **文件系统（filesystem）** | 挂载在某个目录上的分区，如 `ext4`、`xfs` | `df -hT` |
 | **inode** | 文件元数据槽位，小文件极多时可能耗尽 | `df -i` |
@@ -11473,7 +11663,7 @@ df -h
 ### 七、📌 命令速查表（背下来这一张就够用）
 
 | 需求 | 命令 |
-|---|---|
+|------|------|
 | 看所有分区使用率 | `df -h` |
 | 看分区类型 + 使用率 | `df -hT` |
 | 看 inode 使用率 | `df -ih` |
@@ -11509,8 +11699,12 @@ df -h
 
 ---
 
+<a id="19-查看云服务器内存使用情况的运维命令速查"></a>
+
 ## 19. 查看云服务器内存使用情况的运维命令速查
+
 ### 问题
+
 如何查看云服务器的内存（运行内存 RAM）使用情况？包括：整体内存/交换分区使用情况、按进程查看内存占用、排查内存泄漏、OOM 事件复盘等常用运维命令有哪些？
 
 ### 解答
@@ -11522,7 +11716,7 @@ df -h
 ### 一、🧠 先厘清 Linux 内存的几个关键概念
 
 | 概念 | 含义 | 备注 |
-|---|---|---|
+|------|------|------|
 | **total** | 物理内存总量 | 由硬件决定，云主机由套餐规格决定 |
 | **used** | 已被应用/内核使用的内存 | 不含 buff/cache |
 | **free** | 完全未使用的内存 | ⚠️ **不是可用内存**，只是「一点没碰过」的 |
@@ -11819,7 +12013,7 @@ free -h
 ### 八、📌 命令速查表（背下来这一张就够用）
 
 | 需求 | 命令 |
-|---|---|
+|------|------|
 | 看整体内存 / swap | `free -h` |
 | 附带汇总行 | `free -h -t` |
 | 持续观察 | `free -h -s 2` 或 `watch -n 1 free -h` |
@@ -11863,8 +12057,12 @@ free -h
 
 ---
 
+<a id="20-linux-目录权限中-x执行位的作用为什么有读写权限却无法访问目录下的文件"></a>
+
 ## 20. Linux 目录权限中 x（执行位）的作用——为什么有读写权限却无法访问目录下的文件
+
 ### 问题
+
 在服务器上为应用新建了专用系统用户 `user-nucur`，并执行了 `chown -R user-nucur:user-nucur /opt/nucur` 和 `chmod 750 /opt/nucur`，但由于 `uploads/` 子目录的权限变为了 `drw-r-----`（即 `640`），导致：
 1. 访问该目录下已有的图片返回 **403**；
 2. 向该目录上传新文件报 **permission denied**。
@@ -11878,7 +12076,7 @@ free -h
 目录的 `r`、`w`、`x` 与普通文件含义**完全不同**：
 
 | 权限位 | 对普通文件的含义 | 对目录的含义 |
-|--------|-----------------|-------------|
+|------|------|------|
 | `r` | 可读取文件内容 | 可列出目录内的文件名（`ls`） |
 | `w` | 可修改文件内容 | 可在目录中创建/删除/重命名文件 |
 | **`x`** | 可执行文件 | **可"进入"目录，即允许系统通过该目录解析路径、访问其下文件的 inode（元数据与内容）** |
@@ -11892,7 +12090,7 @@ free -h
 目录 `uploads/` 的权限为 `drw-r-----`，拆解后：
 
 | 身份 | 权限 | 能做什么 | 不能做什么 |
-|------|------|---------|-----------|
+|------|------|------|------|
 | owner (`user-nucur`) | `rw-` | 列出文件名、创建文件名条目 | **无法进入目录 → 无法 `open()`/`stat()` 目录内的文件** |
 | group (`user-nucur`) | `r--` | 列出文件名 | 不能进入、不能写 |
 | others | `---` | 无任何权限 | — |
@@ -11920,7 +12118,7 @@ Linux 内核在解析路径时（如 `/opt/nucur/uploads/avt_20260710_35957.jpg`
 #### 四、`r`、`w`、`x` 的组合效果速查
 
 | 目录权限 | 能否 `ls` 列出文件名 | 能否 `cat`/读取文件内容 | 能否创建/删除文件 |
-|----------|---------------------|----------------------|-----------------|
+|------|------|------|------|
 | `r--` | ✅（只能看到文件名，看不到大小/时间等） | ❌ | ❌ |
 | `r-x` | ✅（完整 `ls -l`） | ✅ | ❌ |
 | `rwx` | ✅ | ✅ | ✅ |
@@ -11970,8 +12168,12 @@ chmod 750 /opt/nucur/uploads
 
 ---
 
+<a id="21-systemd-服务启动失败-status226namespace-readwritepaths-指向的目录不存在"></a>
+
 ## 21. systemd 服务启动失败 status=226/NAMESPACE ReadWritePaths 指向的目录不存在
+
 ### 现象
+
 使用 systemd 将 Go 后端注册为系统服务（`chunhua.service`），unit 文件内容大致如下：
 
 ```ini
@@ -12012,6 +12214,7 @@ systemd[1]: Failed to start chunhua backend service.
 ```
 
 ### 原因
+
 `status=226/NAMESPACE` 是 systemd **在真正执行 `ExecStart` 指定的二进制之前**，为该 unit 搭建 mount namespace（沙箱隔离）失败时返回的退出码，**与业务代码本身完全无关**。
 
 会触发 226 的都是 unit 文件里跟命名空间/挂载相关的指令，本例中即：
@@ -12028,6 +12231,7 @@ ReadWritePaths=/opt/chunhua/logs
 本例的根因是**目录名对不上**：实际创建的是 `/opt/chunhua/log`（单数），而 unit 文件里 `ReadWritePaths` 写的是 `/opt/chunhua/logs`（复数），导致该目录一直不存在。
 
 ### 排查方法
+
 1. 先用 `systemd-analyze verify` 静态校验 unit 文件，很多路径类问题能提前发现：
    ```bash
    systemd-analyze verify chunhua.service
@@ -12043,6 +12247,7 @@ ReadWritePaths=/opt/chunhua/logs
    ```
 
 ### 解决方法
+
 两种方式选一，保证 unit 文件里的路径与磁盘上实际存在的目录一致即可：
 
 **方式一：创建/重命名为 unit 文件中声明的目录（推荐）**
@@ -12069,12 +12274,16 @@ journalctl -u chunhua -n 50 --no-pager
 > 本例验证：将 `/opt/chunhua/log` 目录改名为 `/opt/chunhua/logs`（与 unit 文件 `ReadWritePaths` 保持一致）后，服务立即启动成功。
 
 ### 延伸建议
+
 1. **`ReadWritePaths` / `ReadOnlyPaths` 等路径最好用绝对路径，且要与应用配置（如日志目录、上传目录的环境变量）保持完全一致**，避免"应用写到 A 目录、systemd 只放开了 B 目录"的隐性错位。
 2. **应用侧的相对路径配置在 systemd 场景下要格外小心**：相对路径是相对于 `WorkingDirectory` 解析的，如果 `EnvironmentFile` 里没有显式写成绝对路径，实际生效目录可能和运维人员预期的不一致，进而与 `ReadWritePaths` 对不上。建议在 `env.conf` 中始终使用绝对路径，例如：
    ```ini
    LOG_FILE=/opt/chunhua/logs/institution
    UPLOAD_DIR=/opt/chunhua/uploads
    ```
+
+<a id="22-磁盘写满的排查流程与应急处理"></a>
+
 ## 22. 磁盘写满的排查流程与应急处理
 
 ### 问题
@@ -12115,7 +12324,7 @@ df -h
 **关注指标：**
 
 | 分区 | 正常阈值 | 告警阈值 |
-|------|---------|---------|
+|------|------|------|
 | `/` | < 80% | > 90% |
 | `/var` | < 80% | > 90% |
 | `/tmp` | < 50% | > 80% |
@@ -12238,7 +12447,7 @@ sudo iotop -o -d 1
 
 **输出解读：**
 | 列 | 含义 |
-|----|------|
+|------|------|
 | `DISK READ` | 当前读取速率 |
 | `DISK WRITE` | 当前写入速率 ← 重点关注 |
 | `SWAPIN` | 换入比例（>0表示内存紧张） |
@@ -12271,7 +12480,7 @@ sudo du -sh /home/* 2>/dev/null | sort -hr | head -5   # 用户数据
 **各目录常见占空间原因：**
 
 | 目录 | 常见原因 | 排查重点 |
-|------|---------|---------|
+|------|------|------|
 | `/var/log` | 日志未轮转，或某服务疯狂打日志 | `journalctl --disk-usage` / `du -sh /var/log/*` |
 | `/tmp` | 临时文件堆积 | 可能有未清理的缓存或上传临时文件 |
 | `/var/lib/docker` | Docker镜像、容器、数据卷 | `docker system df` |
@@ -12327,7 +12536,7 @@ docker system prune -a --volumes      # 清理未使用的镜像、容器、卷
 ### 八、预防措施
 
 | 措施 | 命令/方法 | 说明 |
-|------|----------|------|
+|------|------|------|
 | **日志轮转** | 配置 `/etc/logrotate.d/` | 按大小或时间自动切割+压缩+删除旧日志 |
 | **磁盘监控** | 配置告警（Prometheus + node_exporter） | 使用率 > 85% 发钉钉/企微/邮件告警 |
 | **systemd 日志限制** | 编辑 `/etc/systemd/journald.conf` | 设置 `SystemMaxUse=500M` |
@@ -12355,6 +12564,8 @@ docker system prune -a --volumes      # 清理未使用的镜像、容器、卷
 > 如果定位不到根因，请收集以下信息进一步分析：`df -h`、`du -sh /*` 和 `lsof -w | head -50` 的输出。
 
 ---
+
+<a id="23-磁盘写满排查-linux-运维核心命令详解findlsofgrepawksorthead-及管道"></a>
 
 ## 23. 磁盘写满排查 Linux 运维核心命令详解：find、lsof、grep、awk、sort、head 及管道
 
@@ -12655,7 +12866,7 @@ tail -n +100 /var/log/app.log
 **可以单独用，但作用完全不同：**
 
 | 用法 | 输出内容 | 适用场景 |
-|------|---------|---------|
+|------|------|------|
 | `lsof -w \| head -10` | lsof 输出的**前 10 行**（未排序、未过滤） | 快速看一眼输出格式/样本 |
 | `lsof -w \| grep ... \| sort ... \| head -20` | 按大小排好序的**最大的前 20 行** | 定位磁盘问题 |
 
@@ -12702,7 +12913,7 @@ flowchart LR
 #### 两种命令的定位差异
 
 | 维度 | find（命令一） | lsof（命令二） |
-|------|---------------|---------------|
+|------|------|------|
 | **视角** | 静态——已存在磁盘上的文件 | 动态——进程正在使用的文件 |
 | **回答的问题** | "哪个文件占空间最大？" | "哪个进程正在写东西？" |
 | **适用阶段** | 排查历史遗留大文件 | 排查正在发生的写入行为 |
@@ -12715,7 +12926,7 @@ flowchart LR
 ### 十、命令速查表
 
 | 命令 | 一句话作用 | 关键参数速记 |
-|------|-----------|-------------|
+|------|------|------|
 | `sudo` | 以管理员身份执行 | 提权 |
 | `find` | 按条件搜索文件 | `-type f` 文件、`-size +500M` 大小、`-name "*.log"` 名称 |
 | `lsof` | 列出进程打开的文件 | `-w` 抑制警告、`-i :80` 端口、`-p PID` 进程 |
@@ -12730,49 +12941,6 @@ flowchart LR
 
 ---
 
-
-## 24. 对称加密与非对称加密的区别及主要用处
-
-### 问题
-对称加密和非对称加密有什么区别？各自的主要用处是什么？
-
-### 解答
-
-#### 一、对称加密
-**加密和解密使用同一个密钥**，发送方和接收方必须事先共享这把密钥。
-
-- **特点**：加解密速度快、计算开销小，适合处理大量数据；核心难点是密钥的安全分发。
-- **常见算法**：AES、DES、3DES、ChaCha20、SM4。
-- **主要用处**：
-  - 大量数据的加密（文件、磁盘、数据库字段）
-  - 数据传输加密（HTTPS 握手后实际传输数据、VPN 隧道）
-  - 数据库透明加密（TDE）、备份加密
-
-#### 二、非对称加密
-使用**一对密钥**：公钥（可公开）和私钥（必须保密）。公钥加密的数据只能用私钥解密；私钥签名后，用公钥可验签。
-
-- **特点**：安全性高、解决了密钥分发和身份认证问题，但加解密速度慢（约为对称加密的数百到上千倍）。
-- **常见算法**：RSA、ECC（ECDSA/ECDH）、SM2。
-- **主要用处**：
-  - 数字签名与身份认证（SSH 登录、代码签名、JWT 验签）
-  - 密钥交换（HTTPS/TLS 握手阶段安全协商出对称密钥）
-  - 加密少量关键数据
-
-#### 三、核心区别对比
-
-| 维度 | 对称加密 | 非对称加密 |
-|------|---------|-----------|
-| 密钥数量 | 1 把（加解密相同） | 1 对（公钥 + 私钥） |
-| 速度 | 快 | 慢（约慢百倍到千倍） |
-| 密钥分发 | 困难，需安全通道 | 公钥可直接公开 |
-| 主要用途 | 加密大量数据 | 密钥交换、数字签名、认证 |
-| 常见算法 | AES、DES、3DES、ChaCha20 | RSA、ECC、SM2 |
-
-#### 四、实际如何结合使用（混合加密）
-生产环境通常**两者结合**：先用非对称加密安全地交换一把对称密钥，之后双方用这把对称密钥高速加密实际数据。最典型的例子就是 HTTPS/TLS 握手——证书（非对称）协商出会话密钥（对称），后续流量全部用对称加密传输。
-
----
-
 <a id="24-ss-命令详解查看端口监听与网络连接状态"></a>
 
 ## 24. ss 命令详解：查看端口监听与网络连接状态
@@ -12782,7 +12950,7 @@ flowchart LR
 `ss`（Socket Statistics，套接字统计）是 Linux 下用来查看**网络套接字（Socket）状态**的命令，是传统 `netstat` 的现代替代品。
 
 | 对比项 | netstat | ss |
-|--------|---------|-----|
+|------|------|------|
 | 数据来源 | 读取 `/proc/net/*` 文件，速度慢 | 直接从内核获取 socket 信息，速度快 |
 | 大量连接场景 | 容易卡顿 | 依然流畅（数据来自内核 Netlink） |
 | 维护状态 | 已停止维护 | 主流推荐（iproute2 工具集） |
@@ -12879,8 +13047,14 @@ LISTEN  0       128     0.0.0.0:22           0.0.0.0:*           users:(("sshd",
 
 ---
 
+## 服务器通用基础/原理
+
+<a id="1-sudo-tee-命令的作用"></a>
+
 ## 1. sudo tee 命令的作用
+
 ### 问题
+
 `sudo tee` 命令的作用是什么？
 
 ### 解答
@@ -13086,8 +13260,12 @@ tail -f /var/log/syslog | tee current_log.txt
 
 ---
 
+<a id="2-为什么-psql-在-usr-下而-mysql-在-usrlocal-下fhs-与安装方式"></a>
+
 ## 2. 为什么 psql 在 /usr/ 下，而 mysql 在 /usr/local/ 下（FHS 与安装方式）
+
 ### 问题
+
 为什么在云服务器上，`psql` 被安装在 `/usr/` 目录下，而 `mysql` 被安装在 `/usr/local/` 目录下？
 
 ### 解答
@@ -13104,7 +13282,7 @@ tail -f /var/log/syslog | tee current_log.txt
 ### 一、🧭 FHS 的地盘划分
 
 | 目录 | 谁往里放 | 典型来源 |
-|---|---|---|
+|------|------|------|
 | `/usr/bin/`、`/usr/lib/` | **发行版官方 + 包管理器** | `yum install`、`dnf install`、`apt install` |
 | `/usr/local/bin/`、`/usr/local/lib/` | **管理员本地手动安装** | 官方 tarball、`./configure && make install`、第三方脚本 |
 | `/opt/<vendor>/` | **第三方独立整包**（自成体系） | Oracle、MongoDB Enterprise、部分商业软件 |
@@ -13186,7 +13364,7 @@ sudo ln -s mysql-8.0.xx-linux-glibc2.28-x86_64 mysql
 ### 四、🧾 三大安装方式对比
 
 | 维度 | 包管理器（yum/apt） | 官方 tarball | 源码编译 |
-|---|---|---|---|
+|------|------|------|------|
 | 典型落点 | `/usr/bin/`、`/usr/lib/` | `/usr/local/<name>/` | `/usr/local/`（默认 `--prefix=/usr/local`） |
 | 依赖解决 | 自动 | 手动 | 手动 |
 | 升级 | `yum update` | 换软链或重装 | 重编译 |
@@ -13236,7 +13414,7 @@ Debian/Ubuntu 系用 `dpkg -S <path>`。
 ### 六、📌 现象速查表
 
 | 现象 | 原因 | 一句话结论 |
-|---|---|---|
+|------|------|------|
 | `psql` 在 `/usr/bin/` | `yum/apt` 装 → 走 FHS | 发行版官方通道 |
 | `mysql` 在 `/usr/local/mysql/` | 官方 tarball 装 → 走 `/usr/local` | 管理员本地整包 |
 | MySQL 也可能在 `/usr/bin/` | 走 Oracle 的 `mysql-community` rpm 源 | 同样是包管理器路径 |
@@ -13252,14 +13430,18 @@ Debian/Ubuntu 系用 `dpkg -S <path>`。
 
 ---
 
-## MongoDB 数据库详解
+## 数据库相关
+
+<a id="1-mongodb-数据库详解"></a>
+
+## 1. MongoDB 数据库详解
 
 MongoDB 是一个开源的、**面向文档**的 NoSQL 数据库，是最流行、最知名的非关系型数据库之一。你可以把它想象成一个**超级强大的 JSON 数据库**。
 
 ### 📄 核心概念：文档与集合
 
 | 概念 | MongoDB | 关系型数据库类比 |
-|------|--------|----------------|
+|------|------|------|
 | **文档（Document）** | 最基本的数据单元，类似 JSON 对象 | 行（Row） |
 | **集合（Collection）** | 文档的容器 | 表（Table） |
 
@@ -13294,7 +13476,7 @@ MongoDB 是一个开源的、**面向文档**的 NoSQL 数据库，是最流行�
 ### 🆚 与关系型数据库对比
 
 | 特性 | MongoDB | MySQL 等关系型数据库 |
-|------|---------|---------------------|
+|------|------|------|
 | 数据模型 | 面向文档（类 JSON） | 面向表（行+列） |
 | 模式 | 动态/灵活 | 静态/刚性，需预先定义 |
 | 扩展方式 | 原生水平扩展（分片） | 主要垂直扩展，水平扩展复杂 |
@@ -13317,9 +13499,9 @@ MongoDB 是一个开源的、**面向文档**的 NoSQL 数据库，是最流行�
 
 ---
 
-<a id="安装-mongodb-后，如果要为一个指定应用-app-创建特定的数据库-appdb-和特定用户-app-account-的步骤"></a>
+<a id="2-安装-mongodb-后如果要为一个指定应用-app-创建特定的数据库-appdb-和特定用户-app-account-的步骤"></a>
 
-## 安装 MongoDB 后，如果要为一个指定应用 app 创建特定的数据库 appdb 和特定用户 app-account 的步骤
+## 2. 安装 MongoDB 后，如果要为一个指定应用 app 创建特定的数据库 appdb 和特定用户 app-account 的步骤
 
 MongoDB 有一个强制顺序：一旦开启了访问控制（auth），任何后续的用户/库操作都必须先有管理员身份认证，所以顺序不能反过来。第一件事是：
 
@@ -13365,7 +13547,9 @@ MONGO_DATABASE=appdb mongosh "mongodb://app-account:<password>@127.0.0.1:27017/a
 
 ---
 
-## MongoDB 常用命令速查
+<a id="3-mongodb-常用命令速查"></a>
+
+## 3. MongoDB 常用命令速查
 
 ### 连接 MongoDB
 
@@ -13381,6 +13565,7 @@ mongosh --host localhost --port 27017 -u user -p password --authenticationDataba
 
 # 旧版 mongo shell（MongoDB 5.0 及更早版本使用）
 mongo "mongodb://localhost:27017/mydb"
+```
 
 ### 数据库操作
 
@@ -13629,7 +13814,9 @@ sh.status()
 
 ---
 
-## PostgreSQL 常用命令速查
+<a id="4-postgresql-常用命令速查"></a>
+
+## 4. PostgreSQL 常用命令速查
 
 > 本文档汇总了 PostgreSQL 日常开发与运维中最常用的命令，涵盖连接服务、psql 交互、数据操作、用户权限、备份恢复及性能监控等核心环节。
 
@@ -13849,14 +14036,14 @@ SELECT version();
 
 > 本文档汇总了 Agent 开发相关的知识
 
-<a id="1-Agent-和-LLM-大模型的区别是什么？"></a>
+<a id="1-agent-和-llm-大模型的区别是什么"></a>
 
 ## 1. Agent 和 LLM 大模型的区别是什么？
 
 用一个通俗的类比来理解：
 
 | 维度 | LLM（大语言模型） | Agent（智能体） |
-|------|------------------|-----------------|
+|------|------|------|
 | **比喻** | 🧠 **大脑** | 🤖 **完整的人** |
 | **本质** | 一个纯文本输入→输出的模型 | 一个具备行动能力的系统 |
 | **能力** | 理解、推理、生成文本 | 感知 → 规划 → 执行 → 反馈 |
@@ -13889,7 +14076,7 @@ SELECT version();
 
 就像 ChatGPT 网页版是一个 LLM，而 WorkBuddy/Cursor/Claude Code 这类工作/编程助手就是典型的 Agent——它们不仅理解你的需求，还能读文件、写代码、运行命令、自我纠错。
 
-<a id="2-Agent-的基本组成部分是怎样的？"></a>
+<a id="2-agent-的基本组成部分是怎样的"></a>
 
 ## 2. Agent 的基本组成部分是怎样的？
 
@@ -13945,7 +14132,7 @@ SELECT version();
 Agent 区别于纯 LLM 的关键——**能调用外部工具真正"做事"**。
 
 | 工具类型 | 示例 |
-|----------|------|
+|------|------|
 | **API 调用** | 查天气、发邮件、操作数据库 |
 | **代码执行** | 运行 Python 脚本、执行 Shell 命令 |
 | **文件操作** | 读文件、写文件、搜索代码 |
@@ -13963,7 +14150,7 @@ Agent 区别于纯 LLM 的关键——**能调用外部工具真正"做事"**。
 让 Agent 拥有"记性"，而不是每次从零开始。
 
 | 类型 | 存储内容 | 生命周期 | 技术实现 |
-|------|----------|----------|----------|
+|------|------|------|------|
 | **短期记忆** | 当前对话上下文、任务中间状态 | 单次会话 | 上下文窗口、Redis |
 | **长期记忆** | 用户偏好、历史经验、知识积累 | 跨会话持久化 | 向量数据库、关系数据库 |
 | **工作记忆** | 当前任务的执行计划和进度 | 单次任务 | 内存结构化存储 |
@@ -13973,7 +14160,7 @@ Agent 区别于纯 LLM 的关键——**能调用外部工具真正"做事"**。
 接收环境反馈，形成"观察→调整"的闭环。
 
 | 感知内容 | 来源 |
-|----------|------|
+|------|------|
 | 工具执行结果 | API 返回数据、命令输出 |
 | 错误信息 | 调用失败、代码报错 |
 | 用户反馈 | 用户确认、纠偏、补充信息 |
@@ -13986,7 +14173,7 @@ Agent 区别于纯 LLM 的关键——**能调用外部工具真正"做事"**。
 用刚才的类比继续深化：
 
 | 人体部位 | Agent 组件 |
-|----------|------------|
+|------|------|
 | 🧠 大脑 | LLM |
 | 🗺️ 思路/策略 | Planning |
 | 🖐️ 手和脚 | Tools |
@@ -13994,6 +14181,8 @@ Agent 区别于纯 LLM 的关键——**能调用外部工具真正"做事"**。
 | 👁️👂 感官 | Perception |
 
 这就是为什么说 **Agent 是一个完整的"数字人"**——它能感知环境、思考规划、记住教训、动手执行，而不是只会"说话"的文字模型。
+
+<a id="3-项目里的多agent怎么协作"></a>
 
 ## 3. 项目里的多Agent怎么协作？
 
@@ -14214,7 +14403,7 @@ func ModifyUserState(userID string, modifyFn func() error) error {
 ### 四、协作模式选择速查表
 
 | 场景特征 | 推荐模式 | 原因 |
-|----------|----------|------|
+|------|------|------|
 | 简单问答、意图分类 | 模式一：路由委派 | 简单高效，各Agent相互隔离 |
 | 多阶段串行处理 | 模式二：顺序流水线 | 链路清晰，每步可独立验证 |
 | 复杂多步骤并行任务 | 模式三：层级委派 | 主管拆解+并行执行+合并汇总 |
@@ -14235,6 +14424,8 @@ func ModifyUserState(userID string, modifyFn func() error) error {
 
 > **一句话总结**：现实开发中的多Agent协作，本质上是把软件研发流程**产品化、结构化、自动化**——用主管Agent做任务调度，用专业Agent分别完成分析、编码、测试、审查、发布，并通过Git、CI、Issue、文档和共享状态来协作，而不是让多个Agent随机对话。
 
+<a id="4-开发llm驱动agent的常用框架"></a>
+
 ## 4. 开发LLM驱动Agent的常用框架
 
 开发一个生产可用的Agent，从零手写所有的规划、记忆、工具调用、流式处理、错误重试等模块，工程量极大。因此业界涌现了大量**LLM应用开发框架**来提供开箱即用的基础设施。以下是目前最主流、最具代表性的几个框架。
@@ -14244,7 +14435,7 @@ func ModifyUserState(userID string, modifyFn func() error) error {
 ### 一、框架全景对比
 
 | 框架 | 语言 | 核心定位 | 上手难度 | 适用场景 |
-|------|------|----------|----------|----------|
+|------|------|------|------|------|
 | **LangChain** | Python / JS | LLM应用"瑞士军刀"，链式编排 | ⭐⭐⭐ | 快速原型、RAG、工具链 |
 | **LangGraph** | Python / JS | 有状态、多步骤Agent工作流 | ⭐⭐⭐⭐ | 复杂Agent、多轮交互、人机协同 |
 | **LlamaIndex** | Python / TS | 数据索引与检索增强（RAG） | ⭐⭐⭐ | 知识库问答、文档分析 |
@@ -14287,7 +14478,7 @@ flowchart LR
 **优缺点：**
 
 | ✅ 优点 | ❌ 缺点 |
-|----------|----------|
+|------|------|
 | 生态最丰富，工具/集成最多 | 抽象层过多，学习曲线陡峭 |
 | 文档和社区庞大 | 版本迭代快，API不稳定 |
 | LangSmith提供完整的调试/监控 | 过度封装，简单场景显得"重" |
@@ -14310,7 +14501,7 @@ flowchart TD
 **核心概念对比：**
 
 | 特性 | LangChain | LangGraph |
-|------|-----------|-----------|
+|------|------|------|
 | **执行模型** | 线性Chain（A→B→C） | 有向图（可分支、循环、条件跳转） |
 | **状态管理** | 无内置状态 | 内置State，节点间自动传递 |
 | **人机协同** | 困难 | 原生支持中断/恢复（interrupt） |
@@ -14486,7 +14677,7 @@ Eino 是字节跳动开源、托管于 GitHub `cloudwego/eino`（CloudWeGo 生�
 **与 LangChain 的对比：**
 
 | 维度 | LangChain | Eino |
-|------|-----------|------|
+|------|------|------|
 | 语言 | Python / JS | Go |
 | 类型安全 | 运行时（弱类型） | 编译期（泛型） |
 | 编排能力 | Chain 为主 | Chain + Graph + Workflow |
@@ -14519,7 +14710,7 @@ flowchart TD
 ### 四、按场景的推荐组合
 
 | 你的需求 | 推荐方案 | 理由 |
-|----------|----------|------|
+|------|------|------|
 | "我想搭一个能查知识库的客服机器人" | **Dify** | 低代码，上传文档就能用 |
 | "我要做一个多步骤的金融分析Agent" | **LangGraph** | 有状态、支持中断恢复、分支循环 |
 | "我要做一个能写代码+自动测试的Agent" | **AutoGen** | 原生代码执行沙箱，适合编码循环 |
@@ -14542,6 +14733,8 @@ flowchart TD
 
 > 不要陷入"框架崇拜"——对简单场景，几行原生代码 + OpenAI SDK 往往比引入重框架更清晰、更可控。框架的价值在**复杂场景**中才能真正体现。
 
+<a id="5-rag全链路详解"></a>
+
 ## 5. RAG全链路详解
 
 **RAG（Retrieval-Augmented Generation，检索增强生成）** 是目前最主流的大模型"外挂知识库"方案。它的核心思想是：**不让大模型凭空编造，而是先从知识库中检索到相关信息，再把信息连同问题一起交给大模型，让它基于"参考资料"来回答。**
@@ -14551,7 +14744,7 @@ flowchart TD
 ### 一、为什么要用RAG？—— 纯LLM的四大致命缺陷
 
 | 缺陷 | 表现 | RAG如何解决 |
-|------|------|------------|
+|------|------|------|
 | **知识截止** | 训练数据有截止日期，不知道训练后发生的事情 | 实时从外部知识库检索最新信息 |
 | **幻觉问题** | 编造不存在的事实、数字、人名 | 强制模型基于检索到的真实文档回答 |
 | **私有知识盲区** | 不知道企业内部文档、代码、规范 | 将企业文档向量化，让模型能"看到" |
@@ -14602,7 +14795,7 @@ flowchart TD
 将各种格式的原始数据导入系统。
 
 | 数据源类型 | 常见格式 | 加载工具 |
-|-----------|----------|----------|
+|------|------|------|
 | **文本文档** | `.txt`、`.md`、`.pdf`、`.docx` | LlamaIndex `SimpleDirectoryReader`、LangChain `DocumentLoaders` |
 | **网页** | HTML、URL | `WebBaseLoader`、`FireCrawl` |
 | **数据库** | MySQL、PostgreSQL、MongoDB | `DatabaseReader` |
@@ -14624,7 +14817,7 @@ flowchart TD
 #### 4.1 常用切分策略
 
 | 策略 | 原理 | 适用场景 |
-|------|------|----------|
+|------|------|------|
 | **固定长度切分** | 按固定字符/token数切割 | 简单文本 |
 | **分隔符切分** | 按 `\n`、`。`、段落等自然分隔符切割 | 遵守语义边界 |
 | **语义切分** | 用Embedding计算相邻句子相似度，在"断崖"处分块 | 高质量、高成本 |
@@ -14634,7 +14827,7 @@ flowchart TD
 #### 4.2 切分四要素
 
 | 要素 | 含义 | 建议值 |
-|------|------|--------|
+|------|------|------|
 | **chunk_size**（块大小） | 每个切片的字符/token数 | 256~1024（取决于模型上下文和文档复杂度） |
 | **chunk_overlap**（块重叠） | 相邻块之间的重叠部分 | chunk_size的10%~20% |
 | **分隔符优先级** | 优先在哪些边界切断 | 段落 > 句子 > 词 > 字符 |
@@ -14675,7 +14868,7 @@ flowchart LR
 #### 5.2 主流Embedding模型
 
 | 模型 | 维度 | 最大Token | 特点 |
-|------|------|-----------|------|
+|------|------|------|------|
 | **OpenAI text-embedding-3-small** | 512/1536 | 8191 | 性价比高，多语言支持 |
 | **OpenAI text-embedding-3-large** | 256/1024/3072 | 8191 | 精度最高，支持维度缩减 |
 | **BGE-M3（智源）** | 1024 | 8192 | 开源最强多语言，支持稠密+稀疏混合 |
@@ -14698,7 +14891,7 @@ flowchart LR
 #### 6.1 主流向量数据库
 
 | 数据库 | 类型 | 适用场景 |
-|--------|------|----------|
+|------|------|------|
 | **Chroma** | 轻量嵌入式 | 原型开发、小规模 |
 | **FAISS（Meta）** | 内存索引库 | 千万级向量，纯本地 |
 | **Milvus** | 分布式向量数据库 | 十亿级，生产级 |
@@ -14711,7 +14904,7 @@ flowchart LR
 #### 6.2 索引策略
 
 | 索引类型 | 原理 | 速度 | 精度 | 适用 |
-|----------|------|------|------|------|
+|------|------|------|------|------|
 | **暴力搜索（Flat）** | 逐一比较所有向量 | 慢 | 100% | <10万向量 |
 | **IVF（倒排索引）** | 先聚类再搜索 | 中 | 95%+ | 百万级 |
 | **HNSW（分层可导航小世界图）** | 图结构多跳搜索 | 快 | 98%+ | 千万级，生产首选 |
@@ -14754,7 +14947,7 @@ results = vector_store.similarity_search(query, k=5)
 结合**语义检索**（向量相似度）和**关键词检索**（BM25），取各自优势。
 
 | 检索方式 | 擅长 | 短板 |
-|----------|------|------|
+|------|------|------|
 | **向量语义检索** | 同义词、语义相似、跨语言 | 精确词匹配弱（如版本号"v2.0.3"） |
 | **BM25关键词检索** | 精确匹配（ID、版本号、代号） | 无法处理近义词和改写 |
 
@@ -14799,7 +14992,7 @@ flowchart LR
 ```
 
 | Reranker模型 | 特点 |
-|-------------|------|
+|------|------|
 | **BGE-Reranker-v2-m3** | 开源，多语言，效果好 |
 | **Cohere Rerank** | API服务，精度最高 |
 | **Jina Reranker** | 开源，速度快 |
@@ -14861,7 +15054,7 @@ flowchart TD
 ```
 
 | 层级 | 评估什么 | 核心指标 | 评估方式 |
-|------|----------|----------|----------|
+|------|------|------|------|
 | **检索层** | 检索到的文档是否相关 | Recall@K, MRR, Precision | 标注数据集 + 自动评估 |
 | **生成层** | 回答是否忠实于文档 | Faithfulness, Hallucination率 | LLM-as-Judge |
 | **端到端层** | 用户是否满意 | 满意度、任务完成率 | A/B测试、用户反馈 |
@@ -14924,7 +15117,7 @@ flowchart TD
 #### 9.1 高级技术详解
 
 | 技术 | 原理 | 适用场景 |
-|------|------|----------|
+|------|------|------|
 | **Self-RAG** | LLM检索后先自我评判文档是否相关，不相关则重新检索 | 对答案准确性要求极高 |
 | **Corrective RAG** | 检索后评估质量，质量不够则触发网页搜索补充 | 需要最新信息的场景 |
 | **Graph RAG** | 先用知识图谱组织实体关系，再结合向量检索 | 多实体、多关系的复杂问题 |
@@ -14937,7 +15130,7 @@ flowchart TD
 ### 十、RAG vs 微调 vs 长上下文 —— 如何选择？
 
 | 维度 | RAG | 微调（Fine-tuning） | 长上下文LLM |
-|------|-----|---------------------|------------|
+|------|------|------|------|
 | **知识更新** | ✅ 实时，改文档立刻生效 | ❌ 需要重新训练 | ❌ 依赖模型训练截止日期 |
 | **幻觉控制** | ✅ 强制基于文档 | ⚠️ 部分改善 | ⚠️ 依然可能编造 |
 | **成本** | 低（存储+检索） | 高（GPU训练） | 中（长Token费用） |
@@ -14974,6 +15167,8 @@ flowchart LR
 
 > **一句话总结**：RAG的本质是 **"先找答案，再说话"**——用向量检索从知识库中找到最相关的参考资料，再交给LLM基于这些资料生成可溯源的准确回答。它不是银弹，但是目前让LLM突破知识边界最务实、最高性价比的方案。
 
+<a id="6-赋予llm规划能力的主流方法"></a>
+
 ## 6. 赋予LLM规划能力的主流方法
 
 在Agent设计中，"规划能力"（Planning）是让LLM从"只会回答"进化为"能拆解问题、分步执行、自我纠错"的核心。以下介绍当前主流的规划方法，按从简单到复杂的演进路线展开。
@@ -15003,7 +15198,7 @@ flowchart LR
 **实现方式：**
 
 | 方式 | 做法 | 适用场景 |
-|------|------|----------|
+|------|------|------|
 | **Few-shot CoT** | 在Prompt中给出几个"问题→推理步骤→答案"的示例 | 格式固定、可举例的任务 |
 | **Zero-shot CoT** | 在问题末尾加一句"Let's think step by step"（让我们一步步思考） | 通用场景，无需示例 |
 | **Auto-CoT** | 自动聚类问题并生成多样化的推理链作为示例 | 大规模、需要自动化的场景 |
@@ -15054,7 +15249,7 @@ flowchart TD
 **核心机制：**
 
 | 阶段 | 做什么 | 类比 |
-|------|--------|------|
+|------|------|------|
 | **生成（Generate）** | 在当前状态下生成多个候选的"下一步思考" | 象棋中列举所有可能的走法 |
 | **评估（Evaluate）** | 对每个候选打分，判断其前景 | 评估哪种走法最有利 |
 | **搜索（Search）** | BFS（广度优先）或DFS（深度优先）探索 | 决定先试哪条路 |
@@ -15105,7 +15300,7 @@ flowchart TD
 **GoT vs ToT 对比：**
 
 | 维度 | ToT | GoT |
-|------|-----|-----|
+|------|------|------|
 | **结构** | 树（每个节点只有一个父节点） | 有向图（可多个父节点合并） |
 | **灵活性** | 只能分支和剪枝 | 可分支、合并、聚合、循环改进 |
 | **信息利用** | 分支之间独立 | 分支间可以融合互补 |
@@ -15218,7 +15413,7 @@ flowchart TD
 ```
 
 | ReAct | ReWOO |
-|-------|-------|
+|------|------|
 | Thought → Action → Observation → Thought → ...（串行） | Plan → [并行执行所有工具] → Solve（2次LLM调用） |
 | Token消耗大（每轮都有Thought） | Token消耗小 |
 | 适合依赖关系强的任务 | 适合工具调用相互独立的任务 |
@@ -15239,7 +15434,7 @@ flowchart TD
 **反思的三个层次：**
 
 | 层次 | 反思内容 | 示例 |
-|------|----------|------|
+|------|------|------|
 | **行动层** | 工具调用参数不对 | "上次search用了错误的关键词，这次应该用更精确的术语" |
 | **策略层** | 整体思路有问题 | "不应该先查A再查B，应该先理解背景再搜索" |
 | **元认知** | 对自己能力的判断 | "这个任务超出了我的数学能力，应该调用计算器而非心算" |
@@ -15265,7 +15460,7 @@ flowchart TD
 ### 六、各方法全景对比
 
 | 方法 | 核心思路 | 结构 | 关键优势 | 关键劣势 | 适用问题 |
-|------|----------|------|----------|----------|----------|
+|------|------|------|------|------|------|
 | **CoT** | 显式输出推理步骤 | 线性链 | 简单、零成本、通用 | 只能一条路走到黑 | 数学、逻辑推理 |
 | **ToT** | 多分支探索 + 评估剪枝 | 树 | 探索多条路径 | 调用次数多、成本高 | 需要搜索的问题 |
 | **GoT** | 想法可以合并、聚合 | 有向图 | 最灵活 | 实现复杂 | 需综合多角度信息 |
@@ -15316,6 +15511,8 @@ flowchart TD
 
 ---
 
+<a id="7-agent的短期记忆与长期记忆系统设计"></a>
+
 ## 7. Agent的短期记忆与长期记忆系统设计
 
 如果说"规划能力"是Agent的**大脑**，那"记忆系统"就是Agent的**海马体**——没有记忆，每次对话都像失忆症患者，什么也不记得、什么也学不会。一个真正有用的Agent必须在"短期记忆"和"长期记忆"之间建立高效的信息流转。
@@ -15337,7 +15534,7 @@ flowchart TD
 ```
 
 | 记忆类型 | 人类类比 | Agent中的含义 | 存储时长 | 容量 | 获取速度 |
-|----------|----------|---------------|----------|------|----------|
+|------|------|------|------|------|------|
 | **上下文窗口** | 感官记忆 | LLM一次性处理的所有token | 单次推理 | 有限（如128K tokens） | 极快 |
 | **短期记忆** | 工作记忆 | 当前会话内的对话历史、中间结果 | 单次会话 | 中等 | 快 |
 | **长期记忆** | 长期记忆 | 跨会话持久化的知识、用户偏好、经验 | 永久 | 理论上无限 | 需检索 |
@@ -15537,7 +15734,7 @@ func (m *StructuredWorkingMemory) ToPrompt() string {
 **三种短期记忆方案对比：**
 
 | 方案 | 实现复杂度 | Token效率 | 信息丢失 | 适用场景 |
-|------|-----------|-----------|----------|----------|
+|------|------|------|------|------|
 | 全量历史 | ⭐ 极简 | ❌ 差 | ✅ 无丢失 | 短对话（<10轮） |
 | 滑动窗口+摘要 | ⭐⭐⭐ 中等 | ✅ 好 | ⚠️ 早期细节丢失 | 中等长度对话 |
 | 结构化工作记忆 | ⭐⭐⭐⭐ 较复杂 | ✅ 极好 | ✅ 关键信息保留 | 复杂多步任务 |
@@ -15562,7 +15759,7 @@ flowchart TD
 ```
 
 | 记忆形态 | 存储内容 | 示例 | 检索方式 |
-|----------|----------|------|----------|
+|------|------|------|------|
 | **情节记忆** | 具体事件的完整记录 | "2025年8月5日，用户要求修改了`Login.tsx`的按钮颜色为#1890ff" | 按时间/关键词检索 |
 | **语义记忆** | 抽象化的知识、事实、偏好 | "用户是前端工程师，使用React+TS技术栈，偏好antd组件库" | 语义向量检索 |
 | **程序记忆** | 学到的工作流、经验教训 | "修改antd主题色应该改ConfigProvider而非单独组件" | 规则匹配/案例检索 |
@@ -15898,7 +16095,7 @@ flowchart TD
 ### 五、可借助的外部工具与技术一览
 
 | 类别 | 工具/技术 | 用途 | 推荐场景 |
-|------|-----------|------|----------|
+|------|------|------|------|
 | **向量数据库** | **Chroma** | 轻量级向量存储，Python原生，适合原型 | 小规模、快速验证 |
 | | **Qdrant** | 高性能向量数据库，支持过滤+向量混合查询 | 中等规模生产环境 |
 | | **Milvus** | 企业级分布式向量数据库 | 大规模生产环境 |
@@ -15945,7 +16142,7 @@ flowchart LR
 ```
 
 | 原则 | 为什么重要 | 反例 |
-|------|-----------|------|
+|------|------|------|
 | **最小必要** | 记忆不是越多越好，噪音记忆会降低检索准确率 | 记住了"用户某天说了一句'今天天气真好'" |
 | **时效驱动** | 3个月前的偏好可能已经过时 | 记住了用户初学时的技术栈，但他早已切换 |
 | **用户主权** | 隐私和信任的底线 | 用户说"忘记这件事"，Agent做不到 |
@@ -15982,6 +16179,8 @@ sequenceDiagram
 > **一句话总结**：短期记忆让Agent**这一轮不健忘**（滑动窗口+摘要），长期记忆让Agent**下一次不陌生**（三库联动：画像库+向量库+事件库）。工具选型上，原型用Chroma+LangChain快速验证，生产用Qdrant+PostgreSQL+Redis构建稳定系统，长期记忆管理可借助Mem0/Zep等专业框架减少重复造轮子。
 
 ---
+
+<a id="8-llm如何学会调用外部api或工具function-calling"></a>
 
 ## 8. LLM如何学会调用外部API或工具（Function Calling）
 
@@ -16083,7 +16282,7 @@ sequenceDiagram
 **三段式循环：**
 
 | 阶段 | 谁在工作 | 做什么 |
-|------|----------|--------|
+|------|------|------|
 | **① 决策** | LLM | 判断是否需要工具、选哪个、填什么参数 → 输出JSON |
 | **② 执行** | 你的程序 | 解析JSON、调用真实API、拿到结果 |
 | **③ 生成** | LLM | 接收结果、综合所有信息、生成自然语言回答 |
@@ -16246,7 +16445,7 @@ func (e *ToolExecutor) Execute(call *ToolCall) (string, error) {
 ```
 
 | 对比维度 | 原生 Function Calling | Prompt 注入 |
-|----------|----------------------|-------------|
+|------|------|------|
 | **准确性** | ⭐⭐⭐⭐⭐ 专训+约束解码 | ⭐⭐⭐ 依赖Prompt质量 |
 | **格式可靠性** | 极高，API保证合法JSON | 中等，可能格式错误 |
 | **兼容性** | 仅限支持该特性的模型 | 任何模型都能用 |
@@ -16311,7 +16510,7 @@ resp, _ := client.CreateChatCompletion(ctx, openai.ChatCompletionRequest{
 #### 4.2 强制调用 vs 自主决策
 
 | 模式 | tool_choice 参数 | 行为 |
-|------|-----------------|------|
+|------|------|------|
 | **auto**（默认） | `"auto"` | LLM自己决定要不要调工具 |
 | **强制调用** | `{"type": "function", "function": {"name": "xxx"}}` | 必须调指定函数 |
 | **禁止调用** | `"none"` | 不调任何工具，纯文本回答 |
@@ -16335,7 +16534,7 @@ resp, _ := client.CreateChatCompletion(ctx, openai.ChatCompletionRequest{
 很多人混淆这两个特性：
 
 | 特性 | JSON Mode | Function Calling |
-|------|-----------|------------------|
+|------|------|------|
 | **做了什么** | 强制LLM输出合法JSON | 定义函数签名+让LLM决策调用 |
 | **适用场景** | 结构化数据提取（如简历解析） | 动态工具调用（如查天气） |
 | **是否定义工具** | 否 | 是 |
@@ -16454,7 +16653,7 @@ func (e *SecureToolExecutor) Execute(ctx context.Context, userID string, call *T
 ```
 
 | 防护层 | 目的 | 实现手段 |
-|--------|------|----------|
+|------|------|------|
 | **参数校验** | 防止非法参数导致崩溃或注入 | JSON Schema 校验、白名单 |
 | **权限检查** | 防止越权操作（如删除他人数据） | 检查userID是否有权限 |
 | **频率限制** | 防止滥用（无限循环调用） | 令牌桶/滑动窗口 |
@@ -16567,7 +16766,7 @@ func AgentLoop(ctx context.Context, userQuery string, tools []openai.Tool, execu
 ### 七、主流框架中的 Function Calling 支持
 
 | 框架 | 支持方式 | 特点 |
-|------|----------|------|
+|------|------|------|
 | **LangChain（Python/Go）** | `@tool`装饰器声明工具，自动生成JSON Schema | 最成熟，工具生态最丰富 |
 | **LangGraph** | 工具调用作为图的节点 | 适合复杂的多步Agent编排 |
 | **CrewAI** | 角色级别的工具绑定 | 多Agent协作场景 |
@@ -16615,6 +16814,8 @@ flowchart TD
 > **一句话总结**：LLM不是用"手"调用API的，它用"嘴"说出一段JSON，你的程序听到后替它去执行。整个机制的本质是：**把工具定义注入Prompt → 模型输出结构化调用意图 → 外部程序安全执行 → 结果回传给模型生成回答**。这个三段式循环，是当今所有Agent框架的基石。
 
 ---
+
+<a id="9-mcp协议详解model-context-protocol"></a>
 
 ## 9. MCP协议详解（Model Context Protocol）
 
@@ -16688,7 +16889,7 @@ flowchart TD
 **三层角色：**
 
 | 层 | 角色 | 职责 | 示例 |
-|----|------|------|------|
+|------|------|------|------|
 | **Host** | AI应用 | 管理多个MCP Client，把工具能力交给LLM | Claude Desktop、VS Code Copilot |
 | **Client** | 协议客户端 | 与一个Server保持1:1连接，转发请求 | 嵌入在Host进程内的SDK实例 |
 | **Server** | 能力提供方 | 暴露Resources/Tools/Prompts，执行实际操作 | 文件系统Server、数据库Server |
@@ -16798,7 +16999,7 @@ Tools 是模型可以**主动调用**的操作，与 Function Calling 类似但�
 **Resource vs Tool 的判断标准：**
 
 | 维度 | Resource | Tool |
-|------|----------|------|
+|------|------|------|
 | **本质** | 数据（只读） | 操作（有副作用） |
 | **类比** | REST GET | REST POST/PUT/DELETE |
 | **调用方式** | LLM自动读取上下文 | LLM主动决定调用 |
@@ -16956,7 +17157,7 @@ flowchart TD
 ```
 
 | 传输方式 | 通信模式 | 连接方向 | 适用场景 | 特点 |
-|----------|----------|----------|----------|------|
+|------|------|------|------|------|
 | **stdio** | 同步双向 | Client→Server（进程启动） | 本地命令行工具 | 最简单、零网络配置 |
 | **SSE** | HTTP长连接+POST | Client→Server（HTTP请求） | 远程Server、云部署 | 兼容性好、可穿透防火墙 |
 | **Streamable HTTP** | HTTP流式 | Client→Server（单一端点） | 远程Server（推荐） | 2025年新增、双向流、简化部署 |
@@ -17008,7 +17209,7 @@ flowchart TD
 ```
 
 | 对比维度 | Function Calling | MCP | A2A |
-|----------|-----------------|-----|-----|
+|------|------|------|------|
 | **定位** | LLM调用单个函数 | AI模型连接外部世界 | Agent之间的通信 |
 | **层级** | LLM API层面的特性 | 独立的协议层 | 独立的协议层 |
 | **通信对象** | LLM ↔ 你的代码 | Client ↔ Server（工具/数据） | Agent ↔ Agent |
@@ -17031,7 +17232,7 @@ flowchart TD
 ### 七、主流MCP生态
 
 | 分类 | 项目/工具 | 说明 |
-|------|-----------|------|
+|------|------|------|
 | **官方SDK** | `mcp-go`（Go） | Anthropic官方Go SDK，本示例使用 |
 | | `mcp-python`（Python） | Anthropic官方Python SDK |
 | | `mcp-typescript`（TypeScript） | Anthropic官方TS/JS SDK |
@@ -17066,7 +17267,7 @@ flowchart LR
 ```
 
 | 对比维度 | 传统插件/连接器方式 | MCP方式 |
-|----------|---------------------|---------|
+|------|------|------|
 | **标准化** | 每个集成是定制代码，无统一标准 | 统一的协议和数据类型 |
 | **复用性** | A应用的插件B应用用不了 | 一次开发，所有MCP Client可用 |
 | **发现机制** | 手动配置、文档查阅 | Server自动宣告能力列表 |
@@ -17102,6 +17303,8 @@ flowchart TD
 
 ---
 
+<a id="10-a2a框架详解agent-to-agent协议"></a>
+
 ## 10. A2A框架详解（Agent-to-Agent协议）
 
 如果说"Function Calling"让单个Agent学会了使用工具，那"多Agent协作"就面临一个新问题：**两个分别由不同框架、不同厂商构建的Agent，怎么互相"说话"？** 这就是 **A2A（Agent-to-Agent）协议** 要解决的核心问题。
@@ -17130,7 +17333,7 @@ flowchart TD
 **A2A解决的核心问题：**
 
 | 痛点 | A2A如何解决 |
-|------|-------------|
+|------|------|
 | **框架锁定** | 不绑定任何框架，任何Agent只要实现A2A就能互通 |
 | **厂商锁定** | 开源协议，Google/Anthropic/OpenAI的Agent都能通信 |
 | **发现困难** | Agent Card机制让Agent能自动发现彼此 |
@@ -17246,7 +17449,7 @@ stateDiagram-v2
 **Task状态说明：**
 
 | 状态 | 含义 | 触发条件 |
-|------|------|----------|
+|------|------|------|
 | `submitted` | 已提交，等待处理 | 客户端调用 `tasks/send` |
 | `working` | 处理中 | Agent开始执行 |
 | `input_required` | 需要用户补充信息 | Agent需要更多上下文 |
@@ -17388,7 +17591,7 @@ flowchart TD
 ```
 
 | 对比维度 | A2A（Agent-to-Agent） | MCP（Model Context Protocol） |
-|----------|----------------------|------------------------------|
+|------|------|------|
 | **定位** | Agent之间的通信协议 | Agent与外部工具/资源之间的通信协议 |
 | **类比** | HTTP（服务器间通信） | USB-C（设备连接电脑） |
 | **通信对象** | Agent ↔ Agent | Agent ↔ 工具/数据源 |
@@ -17464,7 +17667,7 @@ flowchart TD
 **典型应用场景：**
 
 | 场景 | 说明 | 涉及的Agent |
-|------|------|------------|
+|------|------|------|
 | **智能旅行助手** | 编排Agent → 天气Agent + 酒店Agent + 航班Agent | 4个Agent协作 |
 | **企业采购流程** | 采购Agent → 供应商Agent（外部企业） | 跨组织Agent |
 | **客户服务** | 客服Agent → 订单查询Agent + 退款处理Agent + 物流追踪Agent | 多专业Agent |
