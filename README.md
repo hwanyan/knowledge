@@ -15020,20 +15020,73 @@ lrwxrwxrwx 1 root root 5 /usr/bin/yum -> ./dnf-3
 
 > 补充一个反证：Homebrew 也有 Linux 版（装在 `/home/linuxbrew/.linuxbrew`），**依然不碰 `/usr`**。这说明「装在自己的前缀里」是 brew 的设计选择，而不是 macOS 的限制。
 
+**三个概念要分清**，否则容易把 Homebrew 误认为只是「一个目录」：
+
+| 概念 | 是什么 | 类比 |
+|------|------|------|
+| **Homebrew 本身** | 完整的包管理器：求解依赖、决定装二进制（bottle）还是源码编译、管多版本、做符号链接 | 一整套物业系统 |
+| **Tap** | formula 定义所在的索引仓库（默认 `homebrew/core`，托管在 GitHub） | 商品目录 |
+| **Cellar** | 安装产物的实际存放处：`/opt/homebrew/Cellar/<formula>/<version>/` | 仓库货架 |
+| **Prefix** | 整个 Brew 世界的根：`/opt/homebrew`（Apple Silicon）或 `/usr/local`（Intel） | 这块地的边界 |
+
+更准确的说法是：**Homebrew 是功能完整的包管理器，只是把「它管辖的整个世界」压缩在一个前缀目录里**，并刻意不与系统共享依赖树——所以它可以被整体删除而系统毫发无伤。
+
+```bash
+brew --prefix            # /opt/homebrew
+brew list                # 已装列表
+brew deps --tree wget    # 它自己那棵依赖树（与系统无关）
+brew doctor              # 检查是否与系统搞混
+```
+
 **「不存在用包管理器升级系统组件」是什么意思：**
 
-Linux 上你随时能干这件事：
+Linux 上你随时能干这件事（逐包替换，其他文件不动）：
 
 ```bash
 sudo apt upgrade        # glibc、openssl、内核、systemd 一起换新
 ```
 
-macOS 上同样的事**只有一条路：系统更新**（Software Update），一次性替换整块系统卷。原因很硬：
+macOS 上不存在「替换某个底层库」这个动作，有三层保护挡着：
 
-- 系统卷是签名过的只读快照，不可能「只升级其中某个包」；
-- 所以 brew 里根本没有 `glibc` 这个 formula——**它属于系统，不属于第三方**。
+| 保护层 | 效果 |
+|------|------|
+| **SIP**（System Integrity Protection） | `/usr/lib`、`/System` 等路径**连 root 也写不进去** |
+| **SSV**（Signed System Volume） | 整个系统卷是一个**签名过的只读 APFS 快照**，改一个字节签名就失效 |
+| 启动验证 | 开机校验系统卷签名，不匹配直接拒绝启动 |
 
-你 `brew install gcc` 拿到的只是一个编译器，它依然链接系统的 libSystem，**不会替换系统 C 库**。这就是「不接管系统库」的实际含义。
+所以它的更新方式是：**下载一整块新的系统快照 → 校验签名 → 切换启动 → 旧的留作回滚**。不是改库，是整卷换。
+
+验证这三层保护确实生效：
+
+```bash
+mount | grep ' on / '
+# /dev/disk3s1s1 on / (apfs, sealed, local, read-only, journaled)
+#                             ^^^^^^        ^^^^^^^^^^
+#                             密封          只读
+
+csrutil status                     # SIP 是否开启
+csrutil authenticated-root status  # 系统卷签名校验是否开启
+sw_vers                            # 当前系统版本
+```
+
+**那 macOS 到底用什么命令更新：**
+
+| 命令 | 作用 | 对应 Linux 的什么 |
+|------|------|------|
+| `softwareupdate --list` | 列出可用更新 | `apt update` + `apt list --upgradable` |
+| `softwareupdate --install --all` | 安装全部更新（含安全补丁） | `apt upgrade` |
+| `softwareupdate --install --recommended` | 只装推荐项（保守） | `apt upgrade` 的保守版 |
+| `softwareupdate --install --all --restart` | 装完自动重启 | 无对应（内核更新通常需要重启） |
+| `softwareupdate --fetch-full-installer --full-installer-version 15.0` | 下载完整安装器（大版本升级） | 无对应 |
+| `installer -pkg xxx.pkg -target /` | 安装第三方 `.pkg` 包 | `dpkg -i xxx.deb` |
+| `pkgutil --pkgs` | 列出已装的 pkg 收据 | `dpkg -l` |
+| `xcode-select --install` | 装命令行工具（编译器、git 等） | `apt install build-essential` |
+
+**关键点**：`softwareupdate` 做的是「装系统更新」，不是「升级 glibc 这个包」。你没法只更新其中一个组件，也没法降级某一层库——这就是「不存在用包管理器升级系统组件」的实际含义。
+
+> 历史上（Big Sur 之前）曾有 `sudo mount -uw /` 把系统卷挂成可写的取巧做法，现已全部失效。这从反面印证了：**系统卷不可分割**。
+
+你 `brew install gcc` 拿到的只是一个编译器，它依然链接系统的 libSystem，**不会替换系统 C 库**。这也是 brew 里根本没有 `glibc` 这个 formula 的原因——**它属于系统，不属于第三方**。
 
 **为什么 macOS 上的 Docker 必须跑在虚拟机里：**
 
@@ -15062,6 +15115,34 @@ macOS 上同样的事**只有一条路：系统更新**（Software Update），�
 - 虚拟机很轻（LinuxKit / Alpine 量级）、启动只要几秒，但**它确实是台虚拟机**；
 - Docker Desktop 在设置里让你调 CPU / 内存配额，调的就是这台虚拟机的配额。
 
+**三处容易混淆的层次：**
+
+**① `docker` CLI 只是客户端，甚至不必在本机**
+
+它本身不做任何隔离，唯一的工作是把「启动一个容器」翻译成 HTTP 请求，通过 socket 发给 dockerd。所以完全可以操作远端守护进程：
+
+```bash
+docker context ls                     # 当前有哪些上下文
+docker context use remote-host        # 切到远端
+DOCKER_HOST=ssh://user@server docker ps   # 临时指定远端 daemon
+```
+
+这时你 Mac 上一个容器都没跑，命令操作的是远端 Linux 上的 dockerd——**`docker` 命令和容器在不在同一台机器上，是两件独立的事。**
+
+**② 「Docker」不等于隔离技术**
+
+真正干活的是 **Linux 内核**：namespace 提供「看不见别人」的视图，cgroups 限制资源，overlayfs 提供分层文件系统。而 Docker（准确说是 dockerd + containerd + runc）是**管理层**——拉镜像、解包、按配置调用内核接口。这也是 Podman、containerd、nerdctl 能与 Docker 共存的原因：它们用的是同一套内核能力。
+
+**③ Mac 上的三种方案，本质完全一致**
+
+| 方案 | 虚拟机从哪来 | 特点 |
+|------|------|------|
+| Docker Desktop | 自建轻量 Linux VM（Apple Virtualization.framework 或 QEMU） | 图形界面、功能全，商业使用需注意授权 |
+| Colima | Lima 管理的 Linux VM | 纯命令行、轻量、开源 |
+| OrbStack | 自研 VMM | 启动快、资源占用低 |
+
+三者都是「先把 Linux 内核虚拟出来，再在里面跑 dockerd」。**没有那台 Linux VM，就没有容器**——这一点在 Mac 上无解。
+
 **由此产生的五个实际差异（最需要记住的部分）：**
 
 | 现象 | 原因 |
@@ -15069,7 +15150,7 @@ macOS 上同样的事**只有一条路：系统更新**（Software Update），�
 | `docker run --network host` 在 Mac 上不是「共享宿主机网络」 | 它共享的是**虚拟机**的网络栈，不是 macOS 的；只有 Linux 上才是真 host 网络 |
 | bind mount 的 I/O 明显慢（`node_modules` 尤其明显） | 文件要从 macOS 经 virtiofs 转发进虚拟机，小文件多时开销被放大 |
 | `docker inspect` 里的容器 IP（如 `172.17.0.2`）在 Mac 上 curl 不通 | 那是虚拟机内网 IP，宿主机不在那个网段里，只能靠 `-p` 端口映射 |
-| `ps aux \| grep 容器进程` 在 Mac 上什么都找不到 | 容器进程活在虚拟机里，不是 macOS 的进程 |
+| 在 Mac 上 `ps -ef` 找不到容器进程 | 容器进程活在虚拟机里，不是 macOS 的进程 |
 | `-p 127.0.0.1:8080:8080` 却能正常访问 | Docker 在 macOS 侧做了端口转发，真正监听 8080 的是 Docker 的后台进程 |
 
 > ⚠️ **实践提醒**：把「本地验证通过」当作「线上行为一致」是常见误判。生产服务器是 Linux，容器直接跑在宿主机内核上，`-p 127.0.0.1:8080:8080` 就是「nginx 能访问、公网访问不到」；而在 Mac 上这个行为要经过一层转发才成立。**网络和文件 I/O 这两块，本地与线上尤其容易不一致。**
@@ -15090,7 +15171,8 @@ docker run -d --name t2 nginx && ps aux | grep nginx | grep -v docker
 docker rm -f t t2
 ```
 
-> **一句话总结**：**yum/apt 是「物业」，管整栋楼的水管电路（系统库、内核、glibc）；brew 是「自提点」，只在自己的仓库里堆自己的货，绝不接楼里的管道。** macOS 的系统卷是封死的，所以「升级系统组件」只有整机更新一条路；而容器是 Linux 内核的「隔间服务」，XNU 内核没有这个功能，所以 Mac 上必须先虚拟出一台 Linux，才能在里面开隔间。
+> **一句话总结**：**yum/apt 是「物业」，管整栋楼的水管电路（系统库、内核、glibc）；brew 是「自提点」，只在自己的仓库里堆自己的货，绝不接楼里的管道。**
+> 两条推论：**macOS 的系统卷是封死的（SIP + SSV），所以「升级系统组件」没有逐包命令，只有 `softwareupdate` 整卷换快照**；**容器是 Linux 内核的「隔间服务」，XNU 内核没有这套能力，所以 Mac 上必须先虚拟出一台 Linux——`docker` 命令本身只是客户端，真正的容器是那台虚拟机里的普通进程。**
 
 ---
 
