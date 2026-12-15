@@ -14989,9 +14989,108 @@ lrwxrwxrwx 1 root root 5 /usr/bin/yum -> ./dnf-3
 
 #### 3. brew 与 yum / apt：根本不在一个层面上
 
-`brew` 不是操作系统的包管理器，它把软件装在自己的前缀里（Intel Mac 是 `/usr/local`，Apple Silicon 是 `/opt/homebrew`），**不接管系统库、不需要 root、不参与系统的依赖关系**。
+`brew` 也是包管理器，但**它不是「操作系统的包管理器」**——它只服务自己装的那批软件，不碰系统本体。差别就在「装的东西属不属于系统」这件事上。
 
-所以在 macOS 上不存在「用包管理器升级系统组件」这回事：编译器、命令行工具由 `xcode-select --install` 装，系统库归 macOS 自己管。这也是为什么 macOS 上的 Docker 必须跑在虚拟机里（Docker Desktop 或 Colima），而 Linux 上不用——**容器是 Linux 内核特性，macOS 没有这个内核**。
+**Linux 是一个统一世界**：内核、glibc、openssl、systemd、nginx、python 全由同一个包管理器管理，装在同一个 `/usr` 下，共享同一棵依赖树。
+
+**macOS 是两个平行世界**：系统本体（Darwin 内核 + BSD 用户态 + libSystem）自成一套、封死不动；`brew` 的东西全在自己的前缀里，两边不共享依赖。
+
+| 维度 | Linux（yum / apt） | macOS（brew） |
+|------|------|------|
+| 装到哪 | `/usr/bin`、`/usr/lib`，系统地盘 | `/opt/homebrew`（Apple Silicon）、`/usr/local`（Intel），brew 自己的地盘 |
+| 目录属主 | root | 你本人 |
+| 要不要 sudo | 要 | 不要 |
+| 管不管系统库 | 管，`apt upgrade` 能换 glibc、openssl | 完全不管，也改不动 |
+| 卸载会不会影响系统 | 会，卸掉被依赖的包可能连带卸一堆 | 不会，删了 brew 系统毫发无伤 |
+| 依赖树 | 与系统共用一棵 | 自己一棵，与系统隔离 |
+
+**三个「不」逐条拆开看：**
+
+**① 装在自己的前缀里，不需要 root**
+
+`brew install openssl@3` 装出来的是 `/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib`，而这整棵目录属主是你自己，所以全程不需要 `sudo`。（Intel Mac 上 `/usr/local` 原本属 root，Homebrew 安装时会把它下面的子目录 chown 给你——这也是 Intel 机器上 brew 偶尔冒出权限问题的根源。）
+
+**② 不接管系统库**
+
+系统自带的 `curl`、`python3` 链接的是 macOS 自己的库，位于 `/usr/lib`。这些文件受 **SIP（System Integrity Protection）** 保护，**连 root 都改不动**；从 Big Sur 起系统卷更是密封的（SSV, Signed System Volume），整卷只读签名。所以 brew 装一个同名库，和系统里那份是两个互不相干的东西。
+
+**③ 不参与系统的依赖关系**
+
+这与第 ① ② 点互为因果。`brew uninstall openssl@3` 只会影响依赖它的其他 brew formula，不会波及任何系统程序——因为系统程序压根没用它。
+
+> 补充一个反证：Homebrew 也有 Linux 版（装在 `/home/linuxbrew/.linuxbrew`），**依然不碰 `/usr`**。这说明「装在自己的前缀里」是 brew 的设计选择，而不是 macOS 的限制。
+
+**「不存在用包管理器升级系统组件」是什么意思：**
+
+Linux 上你随时能干这件事：
+
+```bash
+sudo apt upgrade        # glibc、openssl、内核、systemd 一起换新
+```
+
+macOS 上同样的事**只有一条路：系统更新**（Software Update），一次性替换整块系统卷。原因很硬：
+
+- 系统卷是签名过的只读快照，不可能「只升级其中某个包」；
+- 所以 brew 里根本没有 `glibc` 这个 formula——**它属于系统，不属于第三方**。
+
+你 `brew install gcc` 拿到的只是一个编译器，它依然链接系统的 libSystem，**不会替换系统 C 库**。这就是「不接管系统库」的实际含义。
+
+**为什么 macOS 上的 Docker 必须跑在虚拟机里：**
+
+容器不是「轻量虚拟机」，而是 **Linux 内核提供的一组隔离能力**：
+
+| 能力 | 由谁提供 | 用来做什么 |
+|------|------|------|
+| Namespace | Linux 内核 | 隔离进程、网络、挂载点、主机名的「视图」 |
+| Cgroups | Linux 内核 | 限制 CPU、内存、IO |
+| OverlayFS | Linux 内核 | 镜像分层 + 容器可写层 |
+
+`docker run` 能秒级启动，是因为它只做了一件事：**让内核给这个进程换一套命名空间**，没有「启动操作系统」这回事。
+
+但 macOS 的内核是 **XNU（Mach + BSD），不是 Linux 内核**——上面三样一个都没有。所以必须变通：
+
+```text
+你的 Mac                            轻量 Linux 虚拟机（Docker Desktop / Colima 创建）
+┌───────────────┐                   ┌─────────────────────────────────────┐
+│  docker CLI   │ ── unix socket ──▶│  dockerd → containerd → runc        │
+│  （命令行工具）│                   │        ↓                            │
+└───────────────┘                   │  你的容器（真的跑在 Linux 内核上）   │
+                                    └─────────────────────────────────────┘
+```
+
+- 跑的是**虚拟机的内核**，不是 macOS 的，所以容器里 `uname -a` 显示 Linux；
+- 虚拟机很轻（LinuxKit / Alpine 量级）、启动只要几秒，但**它确实是台虚拟机**；
+- Docker Desktop 在设置里让你调 CPU / 内存配额，调的就是这台虚拟机的配额。
+
+**由此产生的五个实际差异（最需要记住的部分）：**
+
+| 现象 | 原因 |
+|------|------|
+| `docker run --network host` 在 Mac 上不是「共享宿主机网络」 | 它共享的是**虚拟机**的网络栈，不是 macOS 的；只有 Linux 上才是真 host 网络 |
+| bind mount 的 I/O 明显慢（`node_modules` 尤其明显） | 文件要从 macOS 经 virtiofs 转发进虚拟机，小文件多时开销被放大 |
+| `docker inspect` 里的容器 IP（如 `172.17.0.2`）在 Mac 上 curl 不通 | 那是虚拟机内网 IP，宿主机不在那个网段里，只能靠 `-p` 端口映射 |
+| `ps aux \| grep 容器进程` 在 Mac 上什么都找不到 | 容器进程活在虚拟机里，不是 macOS 的进程 |
+| `-p 127.0.0.1:8080:8080` 却能正常访问 | Docker 在 macOS 侧做了端口转发，真正监听 8080 的是 Docker 的后台进程 |
+
+> ⚠️ **实践提醒**：把「本地验证通过」当作「线上行为一致」是常见误判。生产服务器是 Linux，容器直接跑在宿主机内核上，`-p 127.0.0.1:8080:8080` 就是「nginx 能访问、公网访问不到」；而在 Mac 上这个行为要经过一层转发才成立。**网络和文件 I/O 这两块，本地与线上尤其容易不一致。**
+
+**亲眼验证一下：**
+
+```bash
+# 容器里的内核是 Linux，不是 Darwin
+docker run --rm alpine uname -a
+
+# 这个 IP 在 macOS 宿主机上 curl 不通（必须走 -p 映射）
+docker run -d --name t nginx && docker inspect -f '{{.NetworkSettings.IPAddress}}' t
+
+# 宿主机上看不到容器进程
+docker run -d --name t2 nginx && ps aux | grep nginx | grep -v docker
+
+# 清理
+docker rm -f t t2
+```
+
+> **一句话总结**：**yum/apt 是「物业」，管整栋楼的水管电路（系统库、内核、glibc）；brew 是「自提点」，只在自己的仓库里堆自己的货，绝不接楼里的管道。** macOS 的系统卷是封死的，所以「升级系统组件」只有整机更新一条路；而容器是 Linux 内核的「隔间服务」，XNU 内核没有这个功能，所以 Mac 上必须先虚拟出一台 Linux，才能在里面开隔间。
 
 ---
 
