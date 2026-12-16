@@ -8865,7 +8865,119 @@ CMD ["./hello"]
 
 ---
 
-### 三、distroless：只剩「能跑程序」的最小底座
+### 三、为什么多阶段不再「层累加」：`FROM` 是阶段边界
+
+这里有个必须澄清的点：前面《层与构建缓存》讲过「每条指令加一层，体积只增不减」，那为什么多阶段构建的两个 `FROM` 不算成「阶段一 + 阶段二」？
+
+因为**「层累加」只在同一个构建阶段内成立**。`FROM` 是一条分界线，每遇到一个 `FROM` 就开出**一个独立的构建阶段**，各自有独立的层树，彼此不叠加。
+
+| 对比项 | 同一阶段的多个 `RUN` | 不同 `FROM` 的多个阶段 |
+|------|------|------|
+| 是否属于同一个镜像 | 是 | **否**，各自独立 |
+| 层是否叠加进最终镜像 | 是，全部叠加 | **只有最后一个阶段的层会进** |
+| 前一步占用的空间能否被释放 | 不能（只读层不可回收） | **能**，前一阶段不参与组装 |
+| 典型写法 | `RUN a` / `RUN b` / `RUN c` | `FROM A ... FROM B ...` |
+
+所以那个 30MB 的 `apt-get update` 会算进体积，是因为它和后面的 `rm` **在同一阶段里**；而 Go 编译器那 250MB 不算，是因为它和最终产物**不在同一阶段**。两者不矛盾，是同一套规则在两个层级上的表现。
+
+**`COPY --from` 搬的是文件字节，不是层：**
+
+```text
+阶段 1（构建中间态）                  阶段 2（唯一的最终镜像）
+┌────────────────────────┐          ┌───────────────────────────┐
+│ golang 基础镜像   250MB │          │ distroless 基础     2MB   │
+│ 源码 / 编译缓存   ...  │          │ /hello            10MB   │
+│ /out/hello        10MB │          └───────────────────────────┘
+└────────────────────────┘                    ↑
+        └────── 只搬 10MB 字节 ───────────────┘
+```
+
+具体动作是：从阶段 1 的文件系统快照里读出 `/out/hello` 的字节 → 在阶段 2 **新写一个只含该文件的层** → 阶段 1 的层完全不出现在最终镜像的 manifest 里。
+
+**一个额外的好消息**：若两个阶段用了**同一个基础镜像**，这个基础层在本地只存一份（层按 digest 内容寻址，相同即同一层），最终镜像的 SIZE 不会算两遍。反过来说，这也正是「最终阶段别用 `golang` 做基础镜像」的原因——即使只算一次，那 250MB 也还是进了最终产物。
+
+---
+
+### 四、被丢弃的阶段去哪了：build cache、泄密风险与分发边界
+
+「不参与组装」不等于「不存在」。被丢弃阶段的层留在**构建机的 build cache** 里，所以下面三件事要分开看。
+
+**① 本地磁盘：确实占几个 G，按需治理**
+
+| 目的 | 命令 |
+|------|------|
+| 看各类占用总览 | `docker system df`（Images / Containers / Volumes / **Build Cache**） |
+| 看构建缓存明细 | `docker buildx du`、`docker buildx du --verbose` |
+| 只清构建缓存 | `docker builder prune`（或 `docker buildx prune`） |
+| 按容量保留 | `docker buildx prune --keep-storage 10GB` |
+| 按时效保留 | `docker buildx prune --filter until=168h` |
+| 清全部（含镜像、卷） | `docker system prune --all --volumes` |
+
+清理原则**不是「一律定期清」**：
+
+| 场景 | 建议 |
+|------|------|
+| 个人开发机 | 不必特意清。BuildKit 有默认 GC 策略按磁盘占用回收；缓存是构建加速的来源，清掉下次会更慢 |
+| CI / 构建机 | **必须治理**。反复构建会把缓存堆到几十 GB，用 `--filter until=…` 定时清，或改用 `--cache-to/--cache-from` 把缓存放 registry |
+| 磁盘紧张 | 用 `--keep-storage` 限上限，比直接 `prune` 平滑 |
+
+两个坑：**`docker system prune` 会连构建缓存一起清**（CI 里会导致下次从零构建）；**macOS 上缓存位于虚拟机磁盘镜像内**，清完虚拟机磁盘文件不会自动缩小，还要额外 compact。
+
+**② 安全：丢弃阶段的 secret 仍可被还原**
+
+这一点最容易误判——「放在前面阶段，反正会被丢弃」并不安全。要把「能不能还原」拆成三个存放位置来看：
+
+| 位置 | 有没有 `secret.txt` 的字节 | 能否还原 |
+|------|------|------|
+| **最终镜像**（`docker history` / `docker save` 最终镜像） | 没有（层不在 manifest 里） | ❌ 拿不到 |
+| **构建机 build cache** | **有**（阶段层完整保留） | ✅ 能捞回来 |
+| **registry 构建缓存**（用了 `--cache-to type=registry`） | **有，且已被推送** | ✅ 有拉取权限就能拿 |
+
+另外要澄清一个概念：**`docker history` 显示的是「命令文本」，从不显示「文件内容」**。即使那一层留在镜像里，`docker history --no-trunc` 也只能看到 `COPY secret.txt /tmp/secret.txt` 这行命令，真正的密码要靠 `docker save` 解包才取得到。
+
+自己验证一遍（结论有点反直觉）：
+
+```dockerfile
+FROM alpine:3.20 AS build
+COPY secret.txt /tmp/secret.txt
+RUN rm /tmp/secret.txt
+FROM alpine:3.20
+CMD ["sh"]
+```
+
+```bash
+echo "PASSWORD=hunter2" > secret.txt
+docker build -t demo:1 .
+
+# ① 最终镜像的 history 里没有那一层
+docker history --no-trunc demo:1 | grep -i secret       # 无输出
+
+# ② 把被丢弃的阶段单独构建成镜像
+docker build --target build -t demo:stage1 .
+
+# ③ 真正能捞到的方式：解开镜像，在老层里 grep
+docker save demo:stage1 -o s1.tar
+mkdir -p s1 && tar -xf s1.tar -C s1
+grep -rl "hunter2" s1/                                   # 命中某一层的 tar.gz
+```
+
+> ⚠️ 所以多阶段构建只是把 secret 从「最终镜像」转移到「构建机缓存」；一旦用了 registry 缓存，它甚至会被推到远端。**敏感信息必须用 `--mount=type=secret`，不能靠「后面会被丢弃」来兜底。**
+
+**③ 分发：push / pull 只认 manifest，前一阶段不参与**
+
+| 操作 | 传输什么 | 前一阶段是否参与 |
+|------|------|------|
+| `docker push final:1.0` | 最终镜像的 manifest + 它引用的层 | ❌ 不传 |
+| `docker pull final:1.0` | 同上 | ❌ 不拉 |
+| `docker build`（构建时） | 拉取 `FROM` 指定的基础镜像 | ✅ **会拉**（如 250MB 的 golang） |
+| `--cache-to type=registry` | 构建缓存，含被丢弃阶段 | ⚠️ **会传** |
+| `--target build` 后再 push | 阶段 1 被当成正式镜像 | ⚠️ **会传** |
+
+第二条尤其要记住：**「构建慢」和「分发大」是两件独立的事**——你构建时依然要下载 250MB 的 `golang` 基础镜像（这步省不掉），但别人 pull 你的成品只需要约 12MB。
+
+---
+
+### 五、distroless：只剩「能跑程序」的最小底座
 
 `gcr.io/distroless/static-debian12` 是 Google 维护的极简运行时镜像，主打「三无」：
 
@@ -8887,7 +8999,7 @@ FROM gcr.io/distroless/static-debian12:debug
 
 ---
 
-### 四、`CGO_ENABLED=0` 为什么是前提
+### 六、`CGO_ENABLED=0` 为什么是前提
 
 Go 默认可能链接系统的 C 库（glibc 等）。`CGO_ENABLED=0` 强制纯 Go 实现系统调用，产出**完全不依赖外部动态库的静态二进制**：
 
@@ -8902,7 +9014,7 @@ RUN go build -o /out/hello .
 
 ---
 
-### 五、实战一：Go 后端（编译 + 运行分离）
+### 七、实战一：Go 后端（编译 + 运行分离）
 
 ```dockerfile
 # ---------- 阶段一：编译 ----------
@@ -8930,7 +9042,7 @@ ENTRYPOINT ["/agenteam"]
 
 ---
 
-### 六、实战二：Vue 前端（Node 编译 + Nginx 托管）
+### 八、实战二：Vue 前端（Node 编译 + Nginx 托管）
 
 前端 build 完是一堆静态文件，需要一个 Web 服务器托管：
 
@@ -8959,7 +9071,7 @@ EXPOSE 80
 
 ---
 
-### 七、多阶段的三个进阶用法
+### 九、多阶段的三个进阶用法
 
 | 用法 | 说明 |
 |------|------|
@@ -8969,9 +9081,10 @@ EXPOSE 80
 
 ---
 
-### 八、一句话总结
+### 十、一句话总结
 
 > **多阶段构建 = 用两个（或多个）`FROM` 把「编译环境」和「运行环境」彻底分开，最终镜像只装最后一个阶段的产物。** 编译器、源码、构建缓存全部留在前一阶段、不参与组装；配合 `CGO_ENABLED=0` + distroless，Go 服务从 800MB 掉到 10MB 量级，同时把攻击面一起砍掉。
+> 但要记住另一半：**「不参与组装」不等于「不存在」**——被丢弃的阶段仍留在构建机的 build cache 里（占磁盘、可按 `--target` 打回成镜像、也能从中捞出 secret），只是不进 manifest、不参与 push/pull。**省下的始终是分发体积，不是构建机磁盘，也不是保密性。**
 
 ---
 
