@@ -8733,7 +8733,7 @@ dist/
 !*.go
 ```
 
-> 注意 `.git` 被排除后，`go build` 的 VCS 信息会拿不到，需要 `-buildvcs=false` 才不会报错（见《BuildKit 高级构建》一篇）。
+> 注意 `.git` 被排除后，`go build` 读不到版本信息、不会往二进制里嵌入 commit 等元数据（不会报错）；反过来，若 `.git` 进了上下文而构建镜像里没有 `git` 命令，就会报 `error obtaining VCS status`——所以生产构建通常直接加 `-buildvcs=false`（见《BuildKit 高级构建》一篇）。
 
 ---
 
@@ -9304,12 +9304,42 @@ RUN go build -trimpath -buildvcs=false -ldflags="-s -w" -o /out/agenteam .
 |------|------|------|
 | `CGO_ENABLED=0` | 纯 Go 静态编译，不链接系统 C 库 | 能在 alpine / distroless 里跑 |
 | `-trimpath` | 去掉产物里的构建机绝对路径（`/home/xxx/...`） | 更小、不泄露目录结构、**可复现构建** |
-| `-buildvcs=false` | 不嵌入 Git 分支/commit 信息 | `.git` 被 `.dockerignore` 排除时不会报错，产物更干净 |
+| `-buildvcs=false` | 不嵌入 Git 版本信息，也不调用 git | 构建环境无 git 命令或仓库属主不一致时不会报错，产物可复现、不泄露 commit |
 | `-ldflags="-s -w"` | `-s` 去符号表，`-w` 去 DWARF 调试信息 | 体积通常缩小 20%~30% |
 
 代价也要知道：`-s -w` 之后 `go tool nm`、`delve` 之类调试手段基本失效，线上排障只能靠日志与 pprof（而 pprof 需要的不受影响）。
 
-关于 `-buildvcs=false`：Go 1.18+ 默认会把 VCS 信息打进二进制；如果构建时 `.git` 不在上下文里，可能直接报 `error obtaining VCS status`——这也是「`.dockerignore` 排除 `.git` 后必须加这个参数」的原因。
+**关于 `-buildvcs=false` 与 VCS 信息：**
+
+**VCS** = Version Control System（版本控制系统），这里指 Git。Go 1.18 起 `go build` 默认 `-buildvcs=auto`：若源码目录位于 Git 工作树内，会把下面几项写进二进制的构建信息：
+
+| 字段 | 内容 | 例子 |
+|------|------|------|
+| `vcs` | 版本控制系统类型 | `git` |
+| `vcs.revision` | 当前 commit 的哈希 | `8f3c2a1...` |
+| `vcs.time` | 该 commit 的时间 | `2026-12-10T08:12:33Z` |
+| `vcs.modified` | 构建时工作区是否有未提交改动 | `true` / `false` |
+
+查看方式（`go version -m` 会打印出这些 `build` 行）：
+
+```bash
+go version -m ./agenteam
+# build	vcs=git
+# build	vcs.revision=8f3c2a1...
+# build	vcs.time=2026-12-10T08:12:33Z
+# build	vcs.modified=true
+```
+
+代码里也可以读：`runtime/debug.ReadBuildInfo()`。
+
+**什么时候会报错**：不是「`.git` 不在上下文里」，而是「**`.git` 在上下文里、但构建环境读不了它**」——
+
+- 构建镜像里没有 `git` 命令（`golang:alpine` 默认就没装）；
+- `.git` 的属主与构建用户不一致（`fatal: detected dubious ownership`）。
+
+报错形如 `error obtaining VCS status: ... Use -buildvcs=false to disable VCS stamping.`。反过来，如果 `.git` 根本没进上下文，Go 只是静默跳过、不嵌入，**不会报错**。
+
+**`-buildvcs=false` 的作用**：完全不调用 git，也就不依赖 git 命令；产物不再随 commit 变化（**可复现构建**），也不泄露 commit 时间等信息。
 
 ---
 
