@@ -9264,13 +9264,31 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 | `[ -s 文件 ]` | 判断文件**存在且非空** |
 | `export GOPROXY=...` | 只在当前 `RUN` 的 shell 里生效，不污染镜像 |
 
-构建时这样传入：
+**秘密分两半给：Dockerfile 只声明「要什么」，内容由构建命令提供**
+
+| 环节 | 写在哪 | 写什么 | 作用 |
+|------|------|------|------|
+| 声明 | Dockerfile 的 `RUN --mount=...` | `id=goproxy` | 告诉构建器「我要一个叫 `goproxy` 的秘密，挂到 `/run/secrets/goproxy`」 |
+| 提供 | 构建机上执行的 `docker build` | `--secret id=goproxy,src=.goproxy` | 告诉构建器「这个秘密的内容在这个文件里」 |
+
+也就是说，**Dockerfile 里永远不出现密码**，它只是「提出需求」；真正的值由构建时那条 `docker build` 命令临时喂进去。
 
 ```bash
+# 在构建机上执行（不是写进 Dockerfile）
 echo -n 'https://<user>:<pass>@<your-goproxy>,direct' > .goproxy   # 记得加进 .gitignore / .dockerignore
 DOCKER_BUILDKIT=1 docker build --secret id=goproxy,src=.goproxy -t agenteam:latest .
 ```
 
+**漏传会怎样**：只写了 Dockerfile、`docker build` 时没带 `--secret`——因为 `required=false`，`/run/secrets/goproxy` 不存在，`[ -s ]` 为假，于是跳过判断、退回默认 `GOPROXY` 构建。把 `required=false` 去掉（默认就是必填）则构建直接报错，提醒你漏传了。
+
+**CI 里**同理：凭证存在 Jenkins credentials 里，构建阶段临时传入。也可以不落盘、直接走环境变量：
+
+```bash
+export GOPROXY_SECRET='https://<user>:<pass>@<your-goproxy>,direct'
+docker build --secret id=goproxy,env=GOPROXY_SECRET -t agenteam:latest .
+```
+
+> Docker 23+ 默认启用 BuildKit，`DOCKER_BUILDKIT=1` 前缀可以省略（老版本才需要）。
 > 注意 `$(cat ...)` 和 `"$(...)"` 的引号：代理地址里如果带 `&`、`@` 等字符，不加引号会被 shell 拆开。
 
 ---
