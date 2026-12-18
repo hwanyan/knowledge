@@ -21,6 +21,9 @@
 - [15. Go 函数式选项（Functional Options）的使用场景与意义](#15-go-函数式选项functional-options的使用场景与意义)
 - [16. Go 闭包（Closure）及其使用场景与意义](#16-go-闭包closure及其使用场景与意义)
 - [17. 对称加密与非对称加密的区别及主要用处](#17-对称加密与非对称加密的区别及主要用处)
+- [18. Go 模块从哪里下载：GOPROXY、direct 与代理机制](#18-go-模块从哪里下载goproxydirect-与代理机制)
+- [19. Go 私有模块拉取：卡点、解决方案与 GOPRIVATE 配置](#19-go-私有模块拉取卡点解决方案与-goprivate-配置)
+- [20. Go 模块完整性与缓存：go.sum、sum.golang.org 与本地缓存](#20-go-模块完整性与缓存gosumsumgolangorg-与本地缓存)
 
 ### 计算机网络相关
 
@@ -3507,6 +3510,627 @@ func main() {
 #### 四、实际如何结合使用（混合加密）
 
 生产环境通常**两者结合**：先用非对称加密安全地交换一把对称密钥，之后双方用这把对称密钥高速加密实际数据。最典型的例子就是 HTTPS/TLS 握手——证书（非对称）协商出会话密钥（对称），后续流量全部用对称加密传输。
+
+---
+
+<a id="18-go-模块从哪里下载goproxydirect-与代理机制"></a>
+
+## 18. Go 模块从哪里下载：GOPROXY、direct 与代理机制
+
+### 问题
+
+代码里 `import "github.com/hwanyan/foo"`，为什么 `go build` 不是直接去 github.com，而是先访问 `proxy.golang.org`？`GOPROXY` 控制的到底是什么？什么时候才会真的直连 GitHub？
+
+### 解答
+
+**核心结论**：`import` 里的路径只是**模块的逻辑名字**，不是下载地址。`go` 按 `GOPROXY` 列出的顺序取源码——**先问代理，代理没有才 `direct` 直连 VCS**。默认值 `https://proxy.golang.org,direct` 的含义就是「公共代理优先、直连兜底」。
+
+---
+
+### 一、import 路径是名字，不是 URL
+
+```go
+import "github.com/hwanyan/foo"
+```
+
+这串东西在 Go 眼里叫**模块路径（module path）**，作用只有一个：**唯一标识这个模块**。它形式上借用了域名的命名空间约定来防重名，但**不表示「去这个地址下载」**。
+
+决定下载来源的是另一个东西——`GOPROXY`。
+
+> 直觉上「import 了 github 的包就去 github 拉」是 **GOPATH 时代（`GO111MODULE=off`）** 的行为。Go 1.13 起默认走代理，这个直觉就不再成立了。
+
+---
+
+### 二、默认查找链：GOPROXY 协议 → direct
+
+`GOPROXY` 默认值：
+
+```text
+https://proxy.golang.org,direct
+```
+
+一次 `go mod download` / `go build` 的完整路径：
+
+```text
+想要 github.com/hwanyan/foo@v1.2.3
+      │
+      ├─ ① 本地 module 缓存（$GOMODCACHE）命中 → 直接用，不联网
+      │
+      ├─ ② 按 GOPROXY 列表依次请求
+      │     GET https://proxy.golang.org/github.com/hwanyan/foo/@v/v1.2.3.zip
+      │       ├─ 200 → 拿到 zip，结束
+      │       └─ 404 / 410（或其他错误）→ 继续下一个
+      │
+      └─ ③ direct → 直接调 VCS 客户端（git / hg ...）从 github.com clone
+```
+
+**易错点：`GONOPROXY` 只管第 ② 步的分支，管不到第 ① 步。**
+
+本地模块缓存**永远是最先查的**，与模块是否在 `GONOPROXY` / `GOPRIVATE` 里无关：
+
+```text
+需要 foo@v1.2.3
+   ├─ ① 本地 $GOMODCACHE 命中 → 用本地，不联网（GONOPROXY 管不到这里）
+   └─ 未命中：
+        ├─ 不在 GONOPROXY → 按 GOPROXY 列表依次请求
+        └─ 在   GONOPROXY → 跳过整个 GOPROXY 列表，直接 direct（git clone）
+   └─ 下完写入 $GOMODCACHE，之后永远命中 ①
+```
+
+所以设了 `GONOPROXY` **不代表「每次都要重新下载」**——已缓存的版本照样零请求命中。只有两种情况才会联网：
+
+| 场景 | 为什么联网 |
+|------|------|
+| 该版本第一次下载（缓存里没有） | 才会进入 ② / ③ |
+| 版本没钉死，用了 `@latest` / `@upgrade` | 要先问「最新版是哪个」：代理查 `@v/list`，direct 跑 `git ls-remote --tags` |
+
+> 两个补充：direct 模式还有二级缓存 `$GOMODCACHE/cache/vcs/<hash>`（裸 git 仓库镜像），同仓库拉另一个版本时复用、不必从头 clone；缓存命中时的校验（`ziphash` + `go.sum`）也在本地完成，不联网。想让模块重新下载只有清缓存：`go clean -modcache`。
+
+**代理协议非常朴素**，就是四个 HTTP GET：
+
+| 路径 | 作用 |
+|------|------|
+| `<proxy>/<module>/@v/list` | 版本列表 |
+| `<proxy>/<module>/@v/<ver>.info` | 版本元数据 |
+| `<proxy>/<module>/@v/<ver>.mod` | 该版本的 `go.mod` |
+| `<proxy>/<module>/@v/<ver>.zip` | 源码压缩包 |
+
+模块路径里的**大写字母要转义**成 `!` + 小写：
+
+```text
+github.com/Azure/azure-sdk-for-go  →  github.com/!azure/azure-sdk-for-go
+```
+
+**`GOPROXY` 三种分隔符的语义**：
+
+| 分隔符 | 含义 |
+|------|------|
+| `,`（逗号） | 前一个失败（**任意错误**）就试下一个 |
+| 竖线（管道符） | 只有 404 / 410 才试下一个 |
+| `off` | 绝不联网，只用本地缓存 |
+
+所以 `https://proxy.golang.org,direct` 的读法是：先问 `proxy.golang.org`；它**只要出错**（哪怕 5xx）就 fallback 到 `direct`。
+
+---
+
+### 三、代理自己怎么知道去哪拉
+
+代理拿到 `github.com/hwanyan/foo` 后，有两条路找到真正的仓库：
+
+| 方式 | 说明 |
+|------|------|
+| 内置规则 | `github.com` / `gitlab.com` / `bitbucket.org` 等是约定好的托管域名：`github.com/<user>/<repo>` → `git https://github.com/<user>/<repo>.git` |
+| `?go-get=1` 元数据发现 | 自定义域名（如 `golang.org/x/net`）会请求 `https://golang.org/x/net?go-get=1`，读 HTML 里的 `<meta name="go-import" content="golang.org/x/net git https://go.googlesource.com/net">` |
+
+这就是 **vanity import path（自定义导入路径）**：仓库可以搬家，import 路径不用改。
+
+---
+
+### 四、为什么 Go 要默认走代理
+
+| 理由 | 说明 |
+|------|------|
+| **可用性** | 作者删库、改名，只要代理缓存过，旧版本仍能下载（Go 生态的「不可变构建」） |
+| **快且稳** | 代理有缓存，不用每次 `git clone` 整个仓库；国内换 `goproxy.cn` 也是这个原因 |
+| **不依赖 git** | `direct` 要求本机有 git 且能连 GitHub；CI / 容器镜像里往往两样都没有 |
+| **完整性校验** | 配合 `sum.golang.org`：模块哈希进校验数据库，改一个字节就失败（见第 20 篇） |
+| **企业镜像** | 内网自建代理，改一个 `GOPROXY` 环境变量就全公司生效，代码一行不用改 |
+
+一句话：**把「名字」和「下载方式」解耦**，才能换镜像、加缓存、做审计，而 import 路径不变。
+
+---
+
+### 五、什么时候才会真的去 github.com
+
+| 场景 | 是否直连 GitHub |
+|------|------|
+| 公开模块 | 否——公共代理有缓存，这一步就结束了 |
+| 私有模块（`github.com/hwanyan/*`） | **是**——公共代理没凭证，404 → fallback 到 `direct` |
+| 代理返回 5xx | 用逗号分隔时会 fallback；用竖线分隔时不会 |
+| `GOPROXY=direct` | 是——完全不问代理，直奔 GitHub |
+| 设了 `GONOPROXY=github.com/hwanyan/*` | 是——该前缀跳过代理 |
+
+所以私有模块的问题最终都会落到「**本机有没有 git**」和「**有没有 git 凭证**」这两件事上（解法见第 19 篇）。
+
+---
+
+### 六、自己验证
+
+```bash
+# 打印每一步请求的 URL
+go mod download -x
+
+# 公开模块：能看到对 proxy.golang.org 的请求
+#   GET https://proxy.golang.org/github.com/gin-gonic/gin/@v/list
+
+# 强制直连：不走代理，能看到对 github.com 的 git 操作
+GOPROXY=direct go mod download -x
+
+# 看当前生效的代理配置
+go env GOPROXY GONOPROXY GOPRIVATE
+```
+
+---
+
+### 七、一句话总结
+
+> **`github.com/hwanyan/foo` 是模块名字，不是下载地址。** `go` 先按 `GOPROXY` 的规则问代理「这个名字的源码包在哪」，代理再回源到 github 拉取并缓存。只有代理明确说「没有」（404 / 410），才按 `direct` 去 github.com 找 git 仓库——**私有模块因为公共代理拿不到凭证，必然走这条路**。
+>
+> 类比：import 路径是**订货单上的货品编号**，`GOPROXY` 是**采购渠道**，github.com 是**生产厂家**。默认先问官方总仓（proxy），总仓没货才去厂家直订（direct）。
+
+---
+
+<a id="19-go-私有模块拉取卡点解决方案与-goprivate-配置"></a>
+
+## 19. Go 私有模块拉取：卡点、解决方案与 GOPRIVATE 配置
+
+### 问题
+
+私有模块（比如公司内部仓库 `github.com/hwanyan/foo`）`go build` 为什么拉不到？有哪些解决办法？`GOPRIVATE` / `GONOPROXY` / `GONOSUMDB` 该怎么配？
+
+### 解答
+
+**核心结论**：私有模块的失败不是一处，而是**每一关都可能卡**：公共代理没凭证、校验数据库查不到、容器里没有 git、没有 git 凭证、网络不通。解法只有两类——**给私有模块配一条「绕过代理和校验、直连 git」的通道**，或者**配一个带鉴权的私有 Go 代理**。
+
+---
+
+### 一、私有模块会在哪几关卡住
+
+| 关卡 | 为什么会卡 | 典型报错 |
+|------|------|------|
+| 公共代理 | `proxy.golang.org` 没有你的 GitHub 凭证 | `reading https://proxy.golang.org/...: 404 Not Found` / `410 Gone` |
+| 校验数据库 | `GOSUMDB` 默认 `sum.golang.org`，私有模块的哈希不可能出现在公共日志里 | `verifying github.com/hwanyan/foo@v0.0.0: reading https://sum.golang.org/lookup/...: 404 Not Found` |
+| direct 需要 git | `golang:alpine` 镜像默认没装 git | `exec: "git": executable file not found` |
+| direct 需要凭证 | 没有 PAT / SSH Key | `fatal: could not read Username for 'https://github.com'` |
+| 网络 | 内网、无法访问 GitHub | `dial tcp ... i/o timeout` |
+
+> 第一关其实**不算错误**：公共代理返回 404 后 Go 会自动 fallback 到 `direct`。真正的错通常落在后面三关。
+
+---
+
+### 二、四种解决方式
+
+#### 方案 1：`GOPRIVATE` + git 直连（适合开发机）
+
+让私有模块**绕过代理和校验数据库**，由本机用 git 直接拉：
+
+```bash
+# 只需要这一行：让该前缀同时跳过「代理」和「校验数据库」
+go env -w GOPRIVATE=github.com/hwanyan/*
+
+# 下面两行是它的等价展开，不需要和上面同时写；
+# 仅当只想跳过其中一关时，才单独设某一行
+# go env -w GONOPROXY=github.com/hwanyan/*   # 只跳过代理
+# go env -w GONOSUMDB=github.com/hwanyan/*   # 只跳过校验数据库
+```
+
+**三者不是「必须齐全」**：`GOPRIVATE` 只是给 `GONOPROXY` 和 `GONOSUMDB` 提供**默认值**——这两项没设时，Go 就拿 `GOPRIVATE` 的值；显式设了就以显式值为准（哪怕显式设成空值）。所以方案 1 只需 `GOPRIVATE` 一行。
+
+什么时候才需要拆开单设：
+
+| 想要的效果 | 写法 |
+|------|------|
+| 私有模块跳过代理 + 跳过 sumdb（方案 1） | 只写 `GOPRIVATE=<前缀>` |
+| 私有模块走**自己的私有代理**，但不去公共 sumdb 查 | 只写 `GONOSUMDB=<前缀>`（`GONOPROXY` 留空，交给 `GOPROXY`） |
+| 私有模块跳过代理，但校验指向**公司自建 sumdb** | `GONOPROXY=<前缀>` + `GOSUMDB=sum.company.com+<公钥>` |
+| 公开模块仍按默认走代理 + 公共 sumdb | 不用配 |
+
+再配好 git 凭证，三选一：
+
+```bash
+# A. HTTPS + PAT（个人访问令牌）
+git config --global url."https://<user>:<token>@github.com/".insteadOf "https://github.com/"
+
+# B. ~/.netrc
+machine github.com login <user> password <token>
+
+# C. SSH
+git config --global url."git@github.com:".insteadOf "https://github.com/"
+```
+
+- 优点：零依赖，配一次长期有效
+- 缺点：**每台机器都得配 git 和凭证**，容器 / CI 里最不方便
+
+#### 方案 2：带鉴权的私有 Go 代理（适合 CI / Docker）
+
+用一台**自己控制、且有凭证去拉 GitHub 的代理**，构建机只需按 `GOPROXY` 的规则问它：
+
+| 选项 | 说明 |
+|------|------|
+| Athens | 微软开源 Go module proxy，可配 GitHub token |
+| JFrog Artifactory / Sonatype Nexus | 企业级仓库，支持 GOPROXY 协议 |
+| `goproxy.cn` / `goproxy.io` 的私有模块服务 | 带账号密码的 URL |
+| Gitea 内置 | 代码本身托管在 Gitea 时可自带 |
+
+配好之后，构建机只需一条带凭据的 `GOPROXY`：
+
+```bash
+GOPROXY=https://<user>:<pass>@<your-goproxy>,direct
+```
+
+- 优点：**构建镜像里不需要 git，也不用把个人 token 放进构建上下文**；代理还能统一缓存、统一鉴权
+- 本文第 27 篇（BuildKit secret）里的做法正是这一种
+
+#### 方案 3：vendor（完全离线）
+
+```bash
+go mod vendor            # 把所有依赖源码拷进项目 vendor/ 目录
+go build -mod=vendor .   # 构建时只读 vendor
+```
+
+- 优点：完全不联网，代理、凭证统统不需要
+- 缺点：仓库变大；依赖升级要重新 vendor
+
+#### 方案 4：预下载 + `GOPROXY=off`
+
+CI 里先把依赖预下载到持久化的 `GOMODCACHE`（例如配 `--mount=type=cache` 或挂卷），后续构建设 `GOPROXY=off`，只读缓存、不联网。
+
+---
+
+### 三、`GOPRIVATE` / `GONOPROXY` / `GONOSUMDB` 怎么配
+
+三个变量各管一件事：
+
+| 环境变量 | 管什么 | 不设的后果 |
+|------|------|------|
+| `GONOPROXY` | 这些模块**不走 GOPROXY**，直接 direct | 去公共代理问，404 → 落到 direct（多一次无用的请求） |
+| `GONOSUMDB` | 这些模块**不查 sumdb** | 去 `sum.golang.org/lookup/` 查，404 → **构建失败** |
+| `GOPRIVATE` | 上面两项的**合体简写**（作为两者的默认值） | — |
+
+> 注：`GONOPROXY` 只影响「**缓存未命中时**去哪下」，不影响本地缓存优先——已缓存的模块会直接用本地的 `$GOMODCACHE`，不会再走 direct（见第 18 篇「易错点」）。
+
+所以**不需要三项同时配**——最省事的就是只写这一行：
+
+```bash
+go env -w GOPRIVATE=github.com/hwanyan/*
+```
+
+它等价于同时设了 `GONOPROXY` 和 `GONOSUMDB`。需要单独控制其中一项时才把它们拆开写（见方案 1 的场景表）。
+
+**语法：逗号分隔的 glob 前缀**
+
+```bash
+go env -w GOPRIVATE=github.com/hwanyan/*,git.company.com/*,*.corp.example.com
+```
+
+- `*` 匹配任意字符（含 `/`），`?` 匹配单个字符
+- 实际按**路径前缀**匹配，写 `github.com/hwanyan` 或 `github.com/hwanyan/*` 效果接近
+
+**配置写在哪 / 怎么验证**
+
+```bash
+go env GOENV                                  # 配置文件位置
+# Linux:   ~/.config/go/env
+# macOS:   ~/Library/Application Support/go/env
+# Windows: %APPDATA%\go\env
+
+go env -w GOPRIVATE='github.com/hwanyan/*'    # 写入
+go env -u GOPRIVATE                           # 取消设置
+go env GOPRIVATE GONOPROXY GONOSUMDB          # 确认生效
+```
+
+除了 `go env -w`，环境变量、CI 的 `export`、Dockerfile 的 `ENV` 都等价。
+
+> ⚠️ **`GOPRIVATE` 只负责「跳过」，不负责「能下载」**。设完之后如果走的是 direct，仍要本机有 git + 凭证；或者用方案 2 的私有代理（这时就不用设 `GONOPROXY`，但 `GONOSUMDB`/`GOPRIVATE` 仍要设，因为校验数据库那关还在）。
+
+**如果公司有自建校验库**，可以指向它而不是跳过校验：
+
+```bash
+GOSUMDB=sum.company.com+<公钥>
+```
+
+---
+
+### 四、在 Docker 构建里怎么传 GOPROXY
+
+典型的 Dockerfile 写法（详见第 27 篇）：
+
+```dockerfile
+ARG GOPROXY=https://proxy.golang.org,direct
+ENV GOPROXY=${GOPROXY}
+
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=secret,id=goproxy,required=false \
+    if [ -s /run/secrets/goproxy ]; then export GOPROXY="$(cat /run/secrets/goproxy)"; fi && \
+    go mod download
+```
+
+| 设计 | 为什么 |
+|------|------|
+| `ARG` 给默认值 | 没有私有模块 / 本地开发时，不传 secret 也能构建 |
+| `--mount=type=secret` | 构建机把「写有完整 GOPROXY 值的文件」临时挂到 `/run/secrets/goproxy` |
+| `if [ -s ... ]` | 没传 secret 时跳过，走默认值 |
+| 不用 `--build-arg GOPROXY=...` | 会留在 `docker history` 里暴露密码 |
+
+构建机上的用法：
+
+```bash
+echo -n 'https://<user>:<pass>@<your-goproxy>,direct' > .goproxy   # 内容就是 GOPROXY 的值
+docker build --secret id=goproxy,src=.goproxy -t agenteam:latest .
+```
+
+---
+
+### 五、选型速查
+
+| 场景 | 推荐 |
+|------|------|
+| 个人开发机 | 方案 1：`GOPRIVATE` + SSH / PAT |
+| CI / Docker 构建 | 方案 2：带鉴权的私有代理 + secret 注入 |
+| 内网隔离 / 审计严格 | 方案 2 自建（Athens / Nexus）或方案 3 vendor |
+| 开源项目（全公开依赖） | 默认 `proxy.golang.org,direct` |
+| 海外机器连不上 GitHub | 换镜像站 `goproxy.cn,direct` |
+
+---
+
+### 六、报错对照
+
+```bash
+go env GOPROXY GOPRIVATE GONOPROXY GONOSUMDB GOSUMDB
+go mod download -x          # 打印每一步 URL，最快定位失败在哪一关
+```
+
+| 报错 | 含义 | 处理 |
+|------|------|------|
+| `reading https://proxy.golang.org/...: 404 Not Found` | 公共代理没有私有模块 | 加 `GONOPROXY` 或私有代理 |
+| `verifying ...: 404 Not Found`（来自 sum.golang.org） | 校验数据库查不到 | 设 `GONOSUMDB` 或 `GOPRIVATE` |
+| `exec: "git": executable file not found` | 镜像没装 git | 用代理，或 `apk add git` |
+| `could not read Username for 'https://github.com'` | 直连没凭证 | `.netrc` / PAT / SSH |
+| `dial tcp ... i/o timeout` | 网络不通 | 换镜像站或代理 |
+| `410 Gone` | 代理明确拒绝 | 换代理 |
+
+---
+
+### 七、一句话总结
+
+> 私有模块要同时解决两件事：**「去哪下」（GOPROXY / GONOPROXY）** 和 **「要不要校验」（GOSUMDB / GONOSUMDB）**。`GOPRIVATE=<私有前缀>` 一键把后两关都跳过，但下载路线还得自己铺——**开发机用 git 直连，构建机用带鉴权的私有代理**。你们项目 Dockerfile 里的 secret 方案就是后者：整条 `GOPROXY` 值（含凭据）临时注入、用完即焚。
+
+---
+
+<a id="20-go-模块完整性与缓存gosumsumgolangorg-与本地缓存"></a>
+
+## 20. Go 模块完整性与缓存：go.sum、sum.golang.org 与本地缓存
+
+### 问题
+
+本地 module 缓存放哪？代理为什么能「作者删库还能编」？`go.sum` 和 `sum.golang.org` 各解决什么问题？sumdb 越来越大不会越查越慢吗？企业怎么让全公司走自己的代理？
+
+### 解答
+
+**核心结论**：`GOMODCACHE` 存本机缓存；**代理缓存**保证「发布过的版本永久可下」；**`go.sum`** 管「以后别变」；**`sum.golang.org`** 管「第一次就是对的」；**企业代理**只是把 `GOPROXY` 指向内网而已。
+
+---
+
+### 一、本地 module 缓存在哪
+
+```bash
+go env GOMODCACHE GOPATH
+# Linux:   /home/<user>/go/pkg/mod
+# macOS:   /Users/<user>/go/pkg/mod
+# Windows: C:\Users\<user>\go\pkg\mod
+```
+
+默认就是 `$GOPATH/pkg/mod`（`GOPATH` 默认 `~/go`）。
+
+```text
+~/go/pkg/mod/
+├── cache/download/                      ← 原始 zip / .info / .mod / .ziphash（校验与判重用）
+│   └── github.com/hwanyan/foo/@v/
+│       ├── v1.2.3.info
+│       ├── v1.2.3.mod
+│       ├── v1.2.3.zip
+│       └── v1.2.3.ziphash
+└── github.com/hwanyan/foo@v1.2.3/       ← 解压后的源码（只读）
+```
+
+| 要点 | 说明 |
+|------|------|
+| 只读 | 解压后的文件是只读权限，`go` 阻止你改 |
+| 清空 | `go clean -modcache` |
+| 别和 `GOCACHE` 混 | `GOCACHE`（`~/Library/Caches/go-build` 等）是**编译产物**缓存，不是依赖源码 |
+
+> Docker 构建里 `--mount=type=cache,target=/go/pkg/mod` 挂的就是这个目录，所以能跨构建复用（见第 27 篇）。
+
+---
+
+### 二、代理缓存与「不可变构建」
+
+先分清两个「缓存」——名字像，但不是一回事：
+
+| | ① 本地 `$GOMODCACHE` | ② 代理的缓存 |
+|------|------|------|
+| 存在哪 | **你的机器**：`~/go/pkg/mod`（容器里 `/go/pkg/mod`） | **代理服务器**：`proxy.golang.org` 或公司自建代理 |
+| 谁维护 | `go` 命令自己读写 | 代理服务自己 |
+| 命中时有无网络 | **完全没有** | 一次 HTTP 请求（你 → 代理），但不用去 github |
+| 复用范围 | 只有这台机器 | 全互联网 / 全公司 |
+
+```text
+你的机器                         代理服务器                      github.com
+┌───────────────┐   miss   ┌───────────────┐   回源   ┌──────────┐
+│ ① GOMODCACHE   │ ───────▶ │ ② 代理缓存     │ ────────▶ │ 上游仓库  │
+└───────────────┘   200    └───────────────┘          └──────────┘
+```
+
+一次 `go mod download` 的流程：
+
+```text
+① 本地 $GOMODCACHE 命中 → 直接用，连网都不上
+② 请求 GOPROXY → 代理能提供这个模块 → 200 → 结束（不会走 direct）
+     代理自己有缓存就直接给；没有就自己回源拉一次、存下来再给
+③ 代理给不了（404 / 410）→ direct → github.com → 上游也拿不到时才失败
+```
+
+> 注意：代理**没有**缓存也可能返回 200——它会回源去拉。真正触发 `direct` 的是代理**明确给不了**（404 / 410），典型就是私有仓库。所以「删库还能编」的条件要收紧为：**代理此前已经缓存过这个版本**。
+
+| 情况 | 结果 |
+|------|------|
+| 该版本曾经被代理缓存过，或本机有 | ✅ 编得过 |
+| 作者刚删、代理从没缓存过这个版本 | ❌ 代理回源也拿不到 → 404 → direct → 找不到仓库 |
+| `GOPROXY=direct` | ❌ 绕过代理直接去 github，删了就没了 |
+| 用了 `go mod vendor` | ✅ 依赖在仓库里，与上游无关 |
+
+**「个人开发者在 GitHub 上公开的仓库，是不是没有代理缓存？」——恰恰相反。**
+
+`proxy.golang.org` 是**被动缓存（pull-through）**：你不需要注册、不需要上传，只要**第一次有人请求**这个模块，代理就会自己去 GitHub 拉回来存下并返回 200；此后所有请求直接命中，不再回源。
+
+```text
+第一次有人要 github.com/hwanyan/foo@v1.0.0
+        │
+        ▼
+proxy.golang.org 还没存过 → 它自己访问 github.com 拉下来
+                          → 打成 zip 存入缓存 + 记录哈希到 sum.golang.org
+        │
+        ▼ 返回 200
+之后任何人再要同一版本 → 直接 200（不用再去 github）
+```
+
+**什么时候才真的「没有代理缓存」**：
+
+| 情况 | 有代理缓存吗 | 原因 |
+|------|------|------|
+| GitHub 公开仓库（有合法 tag 与 go.mod） | ✅ 有 | 代理能自己拉 |
+| GitHub 私有仓库 | ❌ 无 | 代理拿不到凭证 → 403 / 404 → 落到 direct |
+| 公司内网自建 Git | ❌ 无 | 代理访问不到 |
+| 从没人请求过、随后就删库 | ❌ 无 | 没人触发过回源，删了就 404 |
+| module 声明与仓库路径不符 / 没有可用版本 | ❌ 无 | 代理找不到这个模块 |
+
+几个容易忽略的细节：
+
+| 细节 | 说明 |
+|------|------|
+| 新 tag 的可见有延迟 | 代理要重新去上游问版本列表，通常几分钟内出现 |
+| 自己的机器可能绕过代理 | 设了 `GOPRIVATE=github.com/hwanyan/*` 后本地不走代理；但这只影响自己，**别人**没设，他们照样会走 proxy 并触发缓存 |
+| 代理不主动爬 | 没被请求过的模块不会被预热；想主动触发可以直接 curl 代理的 URL |
+
+代理敢永久缓存，是因为 Go 生态默认「**模块版本不可变**」——同一个版本号不允许重发不同内容，所以缓存可以永久保存。
+
+---
+
+### 三、`go.sum` 的能力边界
+
+`go.sum` 记录每个 `模块@版本` 的哈希，**之后**每次构建都靠它核对。它管的是「以后别变」，管不了「第一次是不是对的」：
+
+| 场景 | `go.sum` | `sum.golang.org` |
+|------|------|------|
+| 你之前下载过原版，`go.sum` 已有原始 hash；之后作者删旧重发同版本 | ✅ 挡住（hash 不一致，`SECURITY ERROR`） | ✅ 也能挡住 |
+| 你从没下载过该版本，`go.sum` 无记录，第一次拿到的就是被替换的版本 | ❌ 记下的就是假的 | ✅ 挡住（只要原版曾被任何人记录过） |
+| 原版从未被任何公共来源记录过（私有模块） | ❌ | ❌ 查不到（要 `GONOSUMDB` 跳过） |
+
+所以 `go.sum` 解决的是**一致性**，后面的校验数据库解决的是**真实性**。
+
+---
+
+### 四、`sum.golang.org`：补上「第一次」
+
+它要防的是**供应链攻击**：代理、中间人、或作者本人偷偷给同名同版本换内容。
+
+- Go 官方（Go 团队）运营，和 `proxy.golang.org` 是一套基础设施，默认 `GOSUMDB=sum.golang.org`；国内有镜像 `sum.golang.google.cn`
+- 它是一份**全局、只追加（append-only）的透明度日志**，用 Merkle 树组织：
+  - 改一条旧记录 → 树根哈希对不上 → 任何人都能验出不一致
+  - 查询返回「一条记录 + 包含证明（inclusion proof）」，证明大小 **O(log N)**
+  - 客户端在本地缓存已查记录和树片段（`$GOMODCACHE/cache/download/sumdb/`），重复构建不再联网
+  - 所以**不会因为条目多而变慢**：条目翻倍只是多一两个哈希
+
+校验流程：
+
+```text
+下载 foo@v1.2.3.zip → 自己算出 hash
+   │
+   ├─ 与本地 go.sum 比对
+   │
+   └─ 若 go.sum 里没有（第一次）→ 问 sum.golang.org/lookup/foo@v1.2.3
+          → 与官方记录不一致 → SECURITY ERROR，构建失败
+```
+
+常见报错：
+
+```text
+verifying github.com/foo/bar@v1.2.3: checksum mismatch
+	downloaded: h1:AAA...
+	go.sum:     h1:BBB...
+SECURITY ERROR
+```
+
+> 大多数时候你根本不会查 sumdb——`go.sum` 里已有记录时 Go 不会重复去问。
+
+---
+
+### 五、私有模块与 sumdb
+
+私有模块的哈希**不可能**出现在公共日志里（否则就等于公开了），所以一查就是 404：
+
+```text
+verifying github.com/hwanyan/foo@v0.0.0: reading https://sum.golang.org/lookup/...: 404 Not Found
+```
+
+解决办法就是让 Go 跳过这个模块的校验数据库查询：
+
+```bash
+go env -w GONOSUMDB=github.com/hwanyan/*     # 只跳过 sumdb
+# 或更省事：
+go env -w GOPRIVATE=github.com/hwanyan/*     # 同时跳过代理和 sumdb
+```
+
+> 注意：`go.sum` **仍然会记录私有模块的哈希**（本地一致性仍受保护），只是不去公共 sumdb 验。细节配置见第 19 篇。
+
+---
+
+### 六、企业统一代理：一个环境变量搞定全公司
+
+`GOPROXY` 就是环境变量，和代码无关：
+
+```bash
+go env -w GOPROXY=https://goproxy.company.com,https://goproxy.cn,direct
+```
+
+写入用户的 `GOENV` 文件（Linux `~/.config/go/env`、macOS `~/Library/Application Support/go/env`、Windows `%APPDATA%\go\env`）后，该用户所有 `go` 命令都生效。
+
+**怎么「全公司」铺开**：
+
+| 方式 | 说明 |
+|------|------|
+| 统一基础镜像 / Jenkins 构建机 | `ENV GOPROXY=...` 写进镜像或 runner 环境变量 |
+| CI 全局模板 | Jenkinsfile / GitLab CI 模板里 `export GOPROXY=...` |
+| 开发机初始化脚本 | 入职脚本执行一次 `go env -w`，或 `/etc/profile.d/go.sh` |
+| 配套项 | `GONOPROXY=内网私有仓`、`GOSUMDB=sum.company.com` |
+
+**收益**：
+
+| 收益 | 说明 |
+|------|------|
+| 出口收敛 | 全公司 `go` 流量只打一个出口，防火墙只需放行这一个域名 |
+| 加速与缓存 | 自建代理缓存过一次后，全公司秒下 |
+| 内网治理 | 模块白名单、审计日志、拦截有漏洞的版本 |
+| 私有模块 | 公司自己的包与公共包由同一个代理出口提供，构建机不用单独配 GitHub 凭证 |
+| 稳定性 | 公共代理不可达时，内网照样能构建 |
+
+**为什么不用改代码**：import 路径只是逻辑名，去哪查由环境变量决定——这就是第 18 篇说的「名字与下载方式解耦」。
+
+---
+
+### 七、一句话总结
+
+> **`go.sum` 管「以后别变」，`sum.golang.org` 管「第一次就是对的」，代理缓存管「以后还拿得到」。** 三者合起来才是完整的「不可变构建」。私有模块不在这套公共体系里——所以既要 `GOPRIVATE`/`GONOSUMDB` 跳过校验，又要单独规划下载路径。
 
 ---
 
@@ -9319,7 +9943,7 @@ key = 源文件内容 + 编译器版本 + 编译参数 + 依赖包的哈希
 
 ### 三、`--mount=type=secret`：凭证用完即焚
 
-国内构建或企业内网通常需要私有 Go 代理（带账号密码），写在哪里都危险：
+国内构建或企业内网通常需要私有 Go 代理（带账号密码）——私有模块为什么必须有代理，见前文《19. Go 私有模块拉取：卡点、解决方案与 GOPRIVATE 配置》——而凭证写在哪里都危险：
 
 | 写法 | 是否安全 | 原因 |
 |------|------|------|
