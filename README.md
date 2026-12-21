@@ -66,6 +66,13 @@
 - [26. 多阶段构建：从 800MB 瘦到 10MB](#26-多阶段构建从-800mb-瘦到-10mb)
 - [27. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数](#27-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数)
 - [28. Kubernetes 入门：它因何出现、解决了什么问题](#28-kubernetes-入门它因何出现解决了什么问题)
+- [29. Kubernetes 集群搭建选型与本地实验环境（kind / minikube）](#29-kubernetes-集群搭建选型与本地实验环境kind-minikube)
+- [30. 用 kubeadm 部署集群（上）：节点准备与组件安装](#30-用-kubeadm-部署集群上节点准备与组件安装)
+- [31. 用 kubeadm 部署集群（下）：init、kubeconfig、CNI 与 join](#31-用-kubeadm-部署集群下initkubeconfigcni-与-join)
+- [32. kubectl 访问与集群配置：kubeconfig、Context、Namespace 与 RBAC](#32-kubectl-访问与集群配置kubeconfigcontextnamespace-与-rbac)
+- [33. Kubernetes 部署应用实操：Deployment、Service、Ingress、配置与存储](#33-kubernetes-部署应用实操deploymentserviceingress配置与存储)
+- [34. Kubernetes 日常运维与故障排查](#34-kubernetes-日常运维与故障排查)
+- [35. Helm 入门：Kubernetes 的包管理器](#35-helm-入门kubernetes-的包管理器)
 
 ### 服务器运维相关
 
@@ -10260,6 +10267,1630 @@ K8s 不是凭空诞生的，而是云计算和微服务演进到一定阶段后�
 - **不适合的场景**：单机跑一两个服务、流量平稳、团队只有你一个人、没有专职运维——此时 Docker Compose + systemd 更务实。
 
 简言之：**Docker 让你"能跑容器"，Kubernetes 让你"管得动一堆容器组成的系统"。它因微服务 + 容器化带来的规模化和运维复杂度而生，解决的正是调度、自愈、伸缩、服务发现、发布与回滚、配置密钥、存储这八大生产级难题。**
+
+> 配套动手教程见第 29~35 篇：搭建集群（kind / kubeadm）→ 访问与权限配置 → 部署应用 → 日常运维排错 → Helm。
+
+---
+
+<a id="29-kubernetes-集群搭建选型与本地实验环境kind-minikube"></a>
+
+## 29. Kubernetes 集群搭建选型与本地实验环境（kind / minikube）
+
+### 问题
+
+学 Kubernetes 第一步该用什么环境搭起来？本地和服务器上分别用什么方式？
+
+### 解答
+
+**核心结论**：搭 K8s 有三条路——**本地单机**（kind / minikube / Docker Desktop，几分钟搞定，适合学习和 CI）、**自建集群**（kubeadm，适合有服务器、想搞懂原理）、**托管集群**（云厂商 TKE / ACK / EKS，生产首选）。学原理从 kind 开始最省事，真正上生产用 kubeadm 或托管。
+
+---
+
+### 一、三条路怎么选
+
+| 方式 | 代表工具 | 在哪跑 | 特点 | 适用 |
+|------|------|------|------|------|
+| 本地单机 | kind、minikube、Docker Desktop 内置 K8s | 自己电脑 | 几分钟起一个集群，用完删；资源占用小 | 学习、开发、CI 测试 |
+| 自建集群 | kubeadm、k3s、RKE2 | 自己的 Linux 服务器 / 虚拟机 | 控制面、网络插件、证书全靠自己装和维护 | 想理解原理、内网环境、有运维 |
+| 托管集群 | 腾讯云 TKE、阿里云 ACK、AWS EKS、GKE | 云厂商 | 控制面不用你管，按节点付费；生态集成好 | 生产环境 |
+
+> 本组教程共 7 篇：这篇讲本地实验环境；30~31 讲 kubeadm 自建；32 讲访问与权限配置；33 讲部署应用；34 讲日常运维排错；35 讲 Helm。
+
+---
+
+### 二、先装 kubectl
+
+`kubectl` 是操作 K8s 的命令行客户端，本地、集群两边都需要：
+
+```bash
+# macOS
+brew install kubectl
+
+# Linux（以 amd64 为例，锁定到某个稳定版本）
+curl -LO "https://dl.k8s.io/release/v1.32.0/bin/linux/amd64/kubectl"
+sudo install -o root -g root -m 0755 kubectl /usr/local/bin/kubectl
+```
+
+版本策略：`kubectl` 最好和集群的 `kube-apiserver` **最多差一个小版本**（例如 apiserver 1.31，kubectl 可用 1.30~1.32）。
+
+```bash
+kubectl version --client
+```
+
+---
+
+### 三、kind：在 Docker 里跑一个 K8s 集群
+
+**kind（Kubernetes in Docker）**：把每个 K8s 节点（包括控制面）塞进一个 Docker 容器里，在容器里跑 kubelet、containerd 和各个控制面组件。所以它的前置条件只有一个：**本机有一个能用的 Docker**（或 Podman）。
+
+```bash
+# macOS
+brew install kind
+
+# 其他平台：直接下二进制
+# https://kind.sigs.k8s.io/docs/user/quick-start/#installation
+```
+
+创建 / 查看 / 删除：
+
+```bash
+kind create cluster --name demo            # 创建单节点集群（控制面）
+kind get clusters                          # 列出
+kubectl cluster-info --context kind-demo   # 看集群信息
+kind delete cluster --name demo            # 删除
+```
+
+`kind create cluster` 会自动把新集群写进 `~/.kube/config`，并把当前 context 切到 `kind-demo`。
+
+**多节点集群**（适合练调度、打散、节点维护）先写个配置文件：
+
+```yaml
+# kind-multi.yaml
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 80     # 把集群里 ingress 的 80 映射到宿主机的 80
+        hostPort: 80
+      - containerPort: 443
+        hostPort: 443
+  - role: worker
+  - role: worker
+```
+
+```bash
+kind create cluster --name demo --config kind-multi.yaml
+kubectl get nodes -o wide
+```
+
+> 多节点会多占内存，建议本机至少给 Docker 留 4~6GB。不需要时 `kind delete cluster` 删掉，资源立刻释放。
+
+---
+
+### 四、minikube：更「像一台完整集群」的本地方案
+
+minikube 起的是一个单节点（或指定多节点）集群，可以跑在 Docker、Podman、VirtualBox 等驱动上，自带很多 addon（ingress、dashboard、metrics-server……）。
+
+```bash
+brew install minikube
+minikube start --driver=docker --kubernetes-version=v1.32.0
+minikube status
+minikube addons enable ingress    # 一条命令装好 ingress-nginx
+minikube ssh                      # 登进节点里看看
+minikube delete                   # 删除集群
+```
+
+和 kind 的取舍：
+
+| 维度 | kind | minikube |
+|------|------|------|
+| 速度 | 快 | 稍慢 |
+| 多节点 | 支持（多 node 配置） | 支持（`--nodes=N`） |
+| addon | 少 | 多，`minikube addons` |
+| CI 常用 | ✅ 很常见 | 也有 |
+| 学习推荐 | 先用 kind 即可 | 想要 dashboard / ingress 开箱即用可选 |
+
+---
+
+### 五、Docker Desktop 内置 Kubernetes
+
+Docker Desktop 设置里打开 **Settings → Kubernetes → Enable Kubernetes**，几分钟后就能用，不用装 kind/minikube。缺点是版本和资源可调空间有限、和 Docker Desktop 绑定，只适合「顺便体验一下」。
+
+---
+
+### 六、验证集群是否健康
+
+```bash
+kubectl version                                   # 客户端+服务端版本
+kubectl get nodes                                 # 节点 Ready 才算可用
+kubectl get namespaces                            # 默认 4 个 namespace
+kubectl get pods --all-namespaces                 # 看所有系统组件
+kubectl cluster-info
+```
+
+本地集群起来之后，`kube-system` 下应该能看到 `coredns`、`etcd`、`kube-apiserver`、`kube-controller-manager`、`kube-proxy`、`kube-scheduler` 这些组件（kind 还多一个 `kindnet` CNI）。
+
+---
+
+### 七、一句话总结
+
+> **本地学习用 kind（本质是 Docker 里跑 K8s 节点，几分钟起、随手删），想要开箱 addon 用 minikube；真正上生产用 kubeadm 自建或云厂商托管。** 不管哪种，装好 `kubectl`、`kubectl get nodes` 看到 Ready，就算上道了。
+
+---
+
+<a id="30-用-kubeadm-部署集群上节点准备与组件安装"></a>
+
+## 30. 用 kubeadm 部署集群（上）：节点准备与组件安装
+
+### 问题
+
+在自己的 Linux 服务器（CentOS 8 / Ubuntu 22.04）上用 kubeadm 从零搭一个集群，前置准备有哪些？三个组件怎么装？
+
+### 解答
+
+**核心结论**：kubeadm 只管「把控制面初始化出来」，不管系统本身。所以顺序是固定的：**先让每台机器满足 K8s 的系统条件（主机名、swap、内核模块、sysctl、时间同步）→ 装 containerd → 装 kubeadm / kubelet / kubectl**。缺任何一项，`kubeadm init` 的 preflight 都会报错。
+
+---
+
+### 一、集群规划
+
+先定三件事：节点角色、主机名、IP。以「1 控制面 + 2 工作节点」为例：
+
+| 角色 | 主机名 | IP 示例 | 最低配置（推荐） |
+|------|------|------|------|
+| control-plane | k8s-master | 192.168.1.10 | 2C / 2GB（2C / 4GB） |
+| worker | k8s-node1 | 192.168.1.11 | 2C / 2GB |
+| worker | k8s-node2 | 192.168.1.12 | 2C / 2GB |
+
+**每台机器都要做**：
+
+```bash
+# 1. 主机名唯一（重名会导致节点注册冲突）
+sudo hostnamectl set-hostname k8s-master
+
+# 2. 主机名能互相解析（/etc/hosts 或内网 DNS）
+echo "192.168.1.10 k8s-master" | sudo tee -a /etc/hosts
+echo "192.168.1.11 k8s-node1"  | sudo tee -a /etc/hosts
+echo "192.168.1.12 k8s-node2"  | sudo tee -a /etc/hosts
+
+# 3. 时间同步（证书、token 都对时间敏感）
+sudo dnf install -y chrony    # Ubuntu 用 apt install chrony
+sudo systemctl enable --now chronyd
+chronyc tracking
+```
+
+---
+
+### 二、系统前置配置（所有节点）
+
+#### 1. 关闭 swap（强制）
+
+kubelet 默认要求 swap 关闭：
+
+```bash
+sudo swapoff -a                  # 临时关闭
+sudo sed -ri 's/^([^#].*\s+swap\s+.*)/#\1/' /etc/fstab   # 注释掉，永久关闭
+free -h                          # 确认 Swap 一行是 0
+```
+
+#### 2. 加载内核模块
+
+```bash
+cat <<'EOF' | sudo tee /etc/modules-load.d/k8s.conf
+overlay
+br_netfilter
+EOF
+
+sudo modprobe overlay
+sudo modprobe br_netfilter
+```
+
+#### 3. 内核参数：桥接流量、转发
+
+```bash
+cat <<'EOF' | sudo tee /etc/sysctl.d/k8s.conf
+net.bridge.bridge-nf-call-iptables  = 1
+net.bridge.bridge-nf-call-ip6tables = 1
+net.ipv4.ip_forward                 = 1
+EOF
+
+sudo sysctl --system
+sysctl net.ipv4.ip_forward        # 应输出 1
+```
+
+#### 4. 关闭 SELinux
+
+```bash
+sudo setenforce 0                 # 临时
+sudo sed -i 's/^SELINUX=enforcing/SELINUX=permissive/' /etc/selinux/config   # 永久
+```
+
+#### 5. 防火墙放行端口
+
+如果不关闭防火墙，至少放行下面这些口：
+
+| 端口 | 协议 | 谁用 | 放在哪 |
+|------|------|------|------|
+| 6443 | TCP | kube-apiserver | control-plane |
+| 2379–2380 | TCP | etcd | control-plane |
+| 10250 | TCP | kubelet API | 所有节点 |
+| 10257 / 10259 | TCP | controller-manager / scheduler | control-plane |
+| 8472（或 4789） | UDP | VXLAN 网络（Flannel 8472 / Calico 4789） | 所有节点 |
+| 30000–32767 | TCP | NodePort 服务 | 所有节点 |
+
+```bash
+# 直接关掉也可以（演示环境/内网）
+sudo systemctl disable --now firewalld
+```
+
+---
+
+### 三、安装与配置 containerd
+
+K8s 1.24 起移除了 dockershim，不再直接支持 Docker daemon；现在通过 **CRI 接口**对接运行时，最常用的是 containerd。
+
+```bash
+# CentOS / RHEL：Docker 的仓库里就有 containerd.io（配法见第 18 篇「配置 Docker YUM 源」）
+sudo dnf install -y containerd.io
+
+# Ubuntu：可直接用发行版仓库或 Docker 仓库
+sudo apt-get install -y containerd.io
+```
+
+生成默认配置并改成 **systemd cgroup 驱动**（kubelet 默认也是 systemd，两边必须一致）：
+
+```bash
+sudo mkdir -p /etc/containerd
+containerd config default | sudo tee /etc/containerd/config.toml > /dev/null
+
+# 把 SystemdCgroup 从 false 改成 true
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+
+# 国内环境：把 pause 镜像换成国内镜像站（sandbox_image 要指向能拉到的地址）
+sudo sed -i 's#registry.k8s.io/pause:#registry.aliyuncs.com/google_containers/pause:#' /etc/containerd/config.toml
+
+sudo systemctl enable --now containerd
+sudo systemctl status containerd --no-pager
+```
+
+验证：
+
+```bash
+sudo ctr -n k8s.io images ls | head
+sudo crictl info | head          # crictl 需要单独装，见下方
+```
+
+> `crictl` 是 CRI 的调试工具，`crictl ps` / `crictl images` 相当于容器版的 `ps` / `images`。装法：从 GitHub release 下载二进制放 `/usr/local/bin`。
+
+---
+
+### 四、安装 kubeadm、kubelet、kubectl
+
+三个组件的定位：
+
+| 组件 | 作用 |
+|------|------|
+| `kubeadm` | 初始化集群、加入节点（一次性工具） |
+| `kubelet` | 节点上的 agent，负责创建/管理 Pod（常驻服务） |
+| `kubectl` | 命令行操作集群（客户端） |
+
+**Ubuntu 22.04 / Debian**：
+
+```bash
+sudo apt-get update
+sudo apt-get install -y ca-certificates curl gpg
+
+# 1. 加 Kubernetes 官方源（旧源 apt.kubernetes.io 已停更，现在用 pkgs.k8s.io）
+sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.32/deb/Release.key \
+  | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
+echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.32/deb/ /' \
+  | sudo tee /etc/apt/sources.list.d/kubernetes.list
+
+# 2. 安装并锁定版本
+sudo apt-get update
+sudo apt-get install -y kubelet kubeadm kubectl
+sudo apt-mark hold kubelet kubeadm kubectl
+```
+
+**CentOS 8 / RHEL 8 / Rocky**：
+
+```bash
+cat <<'EOF' | sudo tee /etc/yum.repos.d/kubernetes.repo
+[kubernetes]
+name=Kubernetes
+baseurl=https://pkgs.k8s.io/core:/stable:/v1.32/rpm/
+enabled=1
+gpgcheck=1
+gpgkey=https://pkgs.k8s.io/core:/stable:/v1.32/rpm/repodata/repomd.xml.key
+EOF
+
+sudo yum install -y kubelet kubeadm kubectl --disableexcludes=kubernetes
+sudo systemctl enable --now kubelet
+```
+
+> 国内网络环境可把 `pkgs.k8s.io` 换成镜像站，例如阿里云的 `https://mirrors.aliyun.com/kubernetes-new/core/stable/v1.32/deb/`（或 `/rpm/`），key 取同目录的 `Release.key`。镜像站路径可能调整，以镜像站文档为准。
+
+检查三个组件都装上了：
+
+```bash
+kubeadm version
+kubelet --version
+kubectl version --client
+```
+
+> 此时 `systemctl status kubelet` 会一直重启/报错，这是**正常的**——还没 `kubeadm init`，配置文件都不存在。init 之后它就会正常跑起来。
+
+---
+
+### 五、预拉控制面镜像（可选，国内推荐）
+
+```bash
+sudo kubeadm config images pull \
+  --kubernetes-version=v1.32.0 \
+  --image-repository=registry.aliyuncs.com/google_containers
+```
+
+先拉一遍，之后 `kubeadm init` 就不会卡在拉镜像上。
+
+---
+
+### 六、一句话总结
+
+> **kubeadm 装集群的本质是「先改系统、再装运行时、再装三件套」。** 每台机器都要：主机名唯一且能解析、关 swap、加载 overlay/br_netfilter、开转发和桥接、时间同步；然后配 containerd 的 systemd cgroup，最后装 kubeadm/kubelet/kubectl。这几步哪步漏了，`kubeadm init` 的 preflight 检查就会当场报出来。
+
+---
+
+<a id="31-用-kubeadm-部署集群下initkubeconfigcni-与-join"></a>
+
+## 31. 用 kubeadm 部署集群（下）：init、kubeconfig、CNI 与 join
+
+### 问题
+
+`kubeadm init` 怎么执行、参数怎么选？init 之后还要做什么集群才算真能用？worker 节点怎么加进来？
+
+### 解答
+
+**核心结论**：`kubeadm init` 在控制面节点上把 etcd、apiserver、controller-manager、scheduler、证书和 kubeconfig 一次性配好；但**init 结束并不代表可用**，还得：① 把 admin 的 kubeconfig 拷给当前用户；② 装一个 CNI 网络插件（否则节点 `NotReady`、CoreDNS 一直 `Pending`）；③ 在各 worker 上执行 `kubeadm join`。
+
+---
+
+### 一、`kubeadm init`：一条命令初始化控制面
+
+```bash
+sudo kubeadm init \
+  --kubernetes-version=v1.32.0 \
+  --apiserver-advertise-address=192.168.1.10 \
+  --image-repository=registry.aliyuncs.com/google_containers \
+  --pod-network-cidr=10.244.0.0/16 \
+  --cri-socket=unix:///run/containerd/containerd.sock
+```
+
+| 参数 | 含义 |
+|------|------|
+| `--kubernetes-version` | 要装的控制面版本，尽量与装的 kubeadm 一致 |
+| `--apiserver-advertise-address` | API Server 对外宣告的地址（控制面的内网 IP） |
+| `--image-repository` | 控制面镜像仓库；默认 `registry.k8s.io`，国内换成 `registry.aliyuncs.com/google_containers` |
+| `--pod-network-cidr` | Pod 网段，**必须和你选的 CNI 插件默认网段一致**（Flannel 用 `10.244.0.0/16`，Calico 用 `192.168.0.0/16`） |
+| `--cri-socket` | 指定容器运行时 socket；机器上装了多种运行时、kubeadm 报「多个 CRI socket」时才必须写 |
+| `--service-cidr` | Service 网段（可选，默认 `10.96.0.0/12`） |
+| `--control-plane-endpoint` | 多控制面（HA）时的统一入口（VIP 或负载均衡域名）；单控制面可不填 |
+
+**init 过程中发生了什么**（了解这步才好排错）：
+
+1. preflight 检查（swap、sysctl、端口、cgroup、运行时……）；
+2. 生成集群 CA 和各类证书（`/etc/kubernetes/pki/`）；
+3. 生成各组件 kubeconfig（`/etc/kubernetes/*.conf`）；
+4. 把控制面组件写成 **静态 Pod 清单**（`/etc/kubernetes/manifests/`：etcd、apiserver、controller-manager、scheduler），kubelet 看到就会把它们拉起来；
+5. 生成 bootstrap token（供 worker join）；
+6. 部署 `kube-proxy` 和 `coredns`。
+
+> 失败的 preflight 报错对照见下方「六、常见 init 报错」。
+
+---
+
+### 二、init 成功后：做三件事
+
+`kubeadm init` 结束时会打印「To start using your cluster, you need to run the following as a regular user」之类的提示——照做即可：
+
+#### 1. 让当前用户能用 kubectl
+
+```bash
+mkdir -p $HOME/.kube
+sudo cp -i /etc/kubernetes/admin.conf $HOME/.kube/config
+sudo chown $(id -u):$(id -g) $HOME/.kube/config
+
+kubectl get nodes            # 此时看到 control-plane，状态可能是 NotReady
+```
+
+#### 2. 安装 CNI 网络插件
+
+不装 CNI 的结果是：**节点 `NotReady`、CoreDNS Pending、Pod 之间无法互通**。二选一即可：
+
+**Flannel（简单，够用）**：
+
+```bash
+kubectl apply -f https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
+# 下载失败的话可以先 curl 到本地再 apply
+```
+
+**Calico（功能全，支持网络策略等）**：
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/projectcalico/calico/v3.28.0/manifests/calico.yaml
+# 注意：Calico 默认 Pod 网段是 192.168.0.0/16，若 init 时写了别的网段需改 yaml
+```
+
+等它起起来：
+
+```bash
+kubectl get pods -n kube-flannel -o wide          # 或 kube-system 下 calico 相关 pod
+kubectl get nodes                                # 过一会变成 Ready
+kubectl get pods -n kube-system                  # coredns 变成 Running
+```
+
+#### 3. 加入 worker 节点
+
+`kubeadm init` 输出里有一段 `kubeadm join ...`，在 worker 上以 root 执行即可：
+
+```bash
+sudo kubeadm join 192.168.1.10:6443 \
+  --token abcdef.0123456789abcdef \
+  --discovery-token-ca-cert-hash sha256:xxxx...
+```
+
+忘了/过期了就重新生成（token 默认 24 小时有效）：
+
+```bash
+kubeadm token create --print-join-command        # 在控制面执行，直接打印完整 join 命令
+kubeadm token list
+```
+
+验证：
+
+```bash
+kubectl get nodes -o wide
+```
+
+---
+
+### 三、单节点场景：允许控制面跑业务 Pod
+
+默认控制面带一个 `NoSchedule` 污点，业务 Pod 不会被调度上去。如果只有一台机器（学习/测试），去掉它：
+
+```bash
+kubectl taint nodes --all node-role.kubernetes.io/control-plane:NoSchedule-
+```
+
+---
+
+### 四、验证集群能跑东西
+
+```bash
+kubectl create deployment demo --image=nginx:1.27 --replicas=2
+kubectl get pods -o wide
+kubectl expose deployment demo --type=NodePort --port=80
+kubectl get svc demo
+# 浏览器访问 http://<任一节点IP>:<NodePort>
+kubectl delete service demo && kubectl delete deployment demo
+```
+
+或者用 `kubectl run` 起个临时 Pod：
+
+```bash
+kubectl run busybox --rm -it --image=busybox:1.36 -- sh
+# 进去后 wget -qO- http://<service>.<ns>.svc.cluster.local
+```
+
+---
+
+### 五、kubeadm 常用集群生命周期命令
+
+| 目的 | 命令 |
+|------|------|
+| 查看证书过期时间 | `kubeadm certs check-expiration` |
+| 续期证书 | `kubeadm certs renew all` |
+| 重新生成 join 命令 | `kubeadm token create --print-join-command` |
+| 重置节点（重新 init/join 前） | `kubeadm reset`（会清 `/etc/kubernetes`，节点上的容器也可能停掉） |
+| 查看可升级版本 | `kubeadm upgrade plan` |
+| 升级控制面 | `kubeadm upgrade apply v1.33.0` |
+| 升级 worker | `kubeadm upgrade node`（在 worker 上执行） |
+| 查看集群配置 | `kubectl -n kube-system get configmap kubeadm-config -o yaml` |
+
+升级顺序要记住：**控制面先升、再升 kubelet/kubectl、最后 worker**；升级前先 `kubectl drain` 腾空节点（见第 34 篇）。
+
+---
+
+### 六、常见 init 报错
+
+| 报错 | 原因 | 处理 |
+|------|------|------|
+| `[ERROR FileContent--proc-sys-net-bridge-bridge-nf-call-iptables]: ... contents are incorrect` | sysctl 没设 / 没生效 | 按第 30 篇设置 `/etc/sysctl.d/k8s.conf` 并 `sysctl --system` |
+| `[ERROR Swap]: running with swap on is not supported` | swap 没关 | `swapoff -a` + 注释 `/etc/fstab` |
+| `[ERROR CRI]: container runtime is not running` | containerd 没起 / socket 不对 | `systemctl status containerd`，确认 `--cri-socket` |
+| `[ERROR SystemVerification]: missing required cgroups: memory` | 没挂 memory cgroup（某些内核/容器环境） | 检查 `/proc/cgroups` 与内核参数 `cgroup_enable=memory` |
+| `[ERROR Port-6443]: Port 6443 is in use` | 端口被占（残留组件/别的服务） | 用 `ss -tlnp` 查占用进程；旧集群的话 `kubeadm reset` |
+| `[ERROR ImagePull]` | 拉不到 `registry.k8s.io` 的镜像 | 加 `--image-repository=registry.aliyuncs.com/google_containers` |
+| `[ERROR FileAvailable--etc-kubernetes-manifests-...]: exists` | 机器上已有旧集群残留 | `kubeadm reset` 后重试 |
+| `[ERROR NumCPU]: the number of available CPUs 1 is less than the required 2` | 机器只有 1 核 | 升配置，或学习时加 `--ignore-preflight-errors=NumCPU` |
+
+---
+
+### 七、一句话总结
+
+> **`kubeadm init` 只负责把控制面「立起来」——证书、静态 Pod、配置都生成了；但它不包网络。** 想用还得三步走：拷 `admin.conf` 给 kubectl、装 CNI（Flannel 配 `10.244.0.0/16`）、worker 执行 `kubeadm join`。判断是否成功只看两件事：`kubectl get nodes` 全是 `Ready`，`kubectl get pods -n kube-system` 全是 `Running`。
+
+---
+
+<a id="32-kubectl-访问与集群配置kubeconfigcontextnamespace-与-rbac"></a>
+
+## 32. kubectl 访问与集群配置：kubeconfig、Context、Namespace 与 RBAC
+
+### 问题
+
+集群搭好了，`kubectl` 是怎么知道连哪个集群、用哪个身份的？怎么切集群、切命名空间？怎么给同事或 CI 分配最小权限？节点怎么打标签、加污点、停调度？
+
+### 解答
+
+**核心结论**：`kubectl` 的所有行为都来自一份 **kubeconfig** 文件：它记录了 `cluster`（连哪个 API Server）、`user`（用什么凭证）、`context`（两者 + namespace 的组合）。权限控制靠 **RBAC**（谁能对哪些资源做什么动作）。日常隔离靠 **Namespace**。
+
+---
+
+### 一、kubeconfig 里有什么
+
+默认位置 `~/.kube/config`（`kubectl config view` 可查看）。它由四段组成：
+
+```yaml
+apiVersion: v1
+kind: Config
+
+clusters:
+- name: kind-demo
+  cluster:
+    server: https://127.0.0.1:6443
+    certificate-authority-data: LS0t...        # 集群 CA 证书（base64）
+
+users:
+- name: kind-demo
+  user:
+    client-certificate-data: LS0t...          # 用户证书
+    client-key-data: LS0t...                  # 用户私钥（或用 token）
+
+contexts:
+- name: kind-demo
+  context:
+    cluster: kind-demo
+    user: kind-demo
+    namespace: default                        # 可选：不填就是 default
+
+current-context: kind-demo
+```
+
+| 概念 | 是什么 |
+|------|------|
+| `cluster` | API Server 的地址 + 信任它的 CA |
+| `user` | 调用者身份：客户端证书，或 ServiceAccount 的 token，或 exec 插件 |
+| `context` | 「cluster + user + namespace」的组合 |
+| `current-context` | 当前默认用哪套组合 |
+
+`--kubeconfig` 可选别的文件；也可以 `KUBECONFIG=a.yaml:b.yaml` 合并多个文件（同名条目先出现的优先）。
+
+```bash
+kubectl config view              # 查看（默认会把凭证隐藏成 xxx）
+kubectl config view --minify     # 只看当前 context 生效的那部分
+kubectl config view --raw        # 显示完整证书/token
+```
+
+---
+
+### 二、Context：在多集群之间切换
+
+```bash
+kubectl config get-contexts                 # 列出所有 context，* 表示当前
+kubectl config use-context kind-demo        # 切换
+kubectl config current-context
+
+# 给当前 context 设一个默认 namespace（之后 -n 可省）
+kubectl config set-context --current --namespace=dev
+
+kubectl config rename-context kind-demo demo
+kubectl config delete-context demo
+```
+
+如果装了 `kubectx` / `kubens` 这类小工具，切换会更短：`kubectx demo`、`kubens dev`。
+
+---
+
+### 三、Namespace：逻辑隔离
+
+K8s 默认有 4 个：
+
+| Namespace | 用途 |
+|------|------|
+| `default` | 用户的默认空间 |
+| `kube-system` | 系统组件（CoreDNS、kube-proxy、网络插件等） |
+| `kube-public` | 所有人可读的公共信息 |
+| `kube-node-lease` | 节点心跳租约，别动它 |
+
+```bash
+kubectl create namespace dev
+kubectl get ns
+kubectl delete namespace dev                # 删除会连带删除里面所有资源
+
+kubectl get pods -n dev                     # 指定命名空间
+kubectl get pods -A                         # 所有命名空间
+kubectl get pods --all-namespaces -o wide
+```
+
+> **注意**：Namespace 只是逻辑分区，不是权限边界（权限靠 RBAC）；不同 Namespace 的 Pod 名可以重复，但 DNS 名是 `服务名.命名空间.svc.cluster.local`，全局唯一。
+
+---
+
+### 四、RBAC：给同事 / CI 最小权限
+
+RBAC 三要素：
+
+| 要素 | 是什么 |
+|------|------|
+| Subject（谁） | `User` / `Group` / `ServiceAccount` |
+| Role / ClusterRole（能做什么） | 一组 `(apiGroups, resources, verbs)` 规则；`Role` 只在 namespace 内生效，`ClusterRole` 是集群级 |
+| RoleBinding / ClusterRoleBinding（绑定） | 把 Subject 和 Role 绑到一起 |
+
+常用 verbs：`get`、`list`、`watch`、`create`、`update`、`patch`、`delete`、`deletecollection`。
+
+**给一个 CI 的 ServiceAccount 只读 dev 命名空间下的 Pod / Service**：
+
+```yaml
+# rbac.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ci-bot
+  namespace: dev
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: dev
+  name: pod-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-bot-reader
+  namespace: dev
+subjects:
+  - kind: ServiceAccount
+    name: ci-bot
+    namespace: dev
+roleRef:
+  kind: Role
+  name: pod-reader
+  apiGroup: rbac.authorization.k8s.io
+```
+
+```bash
+kubectl apply -f rbac.yaml
+
+# 为这个 SA 签发短期 token（K8s 1.24+）
+kubectl create token ci-bot -n dev --duration 24h
+```
+
+拿这个 token 就能拼出一份 kubeconfig 给 CI 用：
+
+```bash
+kubectl config set-cluster mycluster --server=https://192.168.1.10:6443 \
+  --certificate-authority=/etc/kubernetes/pki/ca.crt --embed-certs=true \
+  --kubeconfig=ci-bot.kubeconfig
+
+kubectl config set-credentials ci-bot --token="<上面拿到的 token>" \
+  --kubeconfig=ci-bot.kubeconfig
+
+kubectl config set-context ci-bot@mycluster --cluster=mycluster --user=ci-bot \
+  --namespace=dev --kubeconfig=ci-bot.kubeconfig
+
+kubectl config use-context ci-bot@mycluster --kubeconfig=ci-bot.kubeconfig
+```
+
+内置 ClusterRole 可以直接绑给用户：
+
+| ClusterRole | 权限 |
+|------|------|
+| `cluster-admin` | 超级管理员（全权） |
+| `admin` | 命名空间内几乎全权（不含 ResourceQuota 等） |
+| `edit` | 可读写该命名空间的工作负载，不可改 RBAC |
+| `view` | 只读（不显示 Secret） |
+
+> 生产环境别把 `admin.conf` 发给所有人：每人一个账号（OIDC/证书），CI 用 SA token，用完回收。没有账号体系的 kubeadm 集群可先按「一 SA 一 kubeconfig」过渡。
+
+---
+
+### 五、节点：标签、污点、调度开关
+
+**标签**：给节点打标记，Pod 用 `nodeSelector` 挑节点：
+
+```bash
+kubectl label nodes k8s-node1 disktype=ssd
+kubectl get nodes --show-labels
+
+# Pod 里写 nodeSelector:
+#   nodeSelector:
+#     disktype: ssd
+```
+
+**污点（Taint）**：节点主动拒绝调度，Pod 必须声明容忍（Toleration）才能上去：
+
+```bash
+# 格式：key=value:effect  effect 可选 NoSchedule / PreferNoSchedule / NoExecute
+kubectl taint nodes k8s-node2 gpu=true:NoSchedule
+kubectl describe node k8s-node2 | grep -i taint
+kubectl taint nodes k8s-node2 gpu=true:NoSchedule-     # 删掉
+```
+
+对比：
+
+| 方向 | 谁说了算 | 典型场景 |
+|------|------|------|
+| nodeSelector（nodeAffinity） | Pod 选节点 | 「这个 Pod 必须去 ssd 节点」 |
+| taint / toleration | 节点拒绝 Pod | 「这台机器只给 GPU 任务用」 |
+| Pod 间亲和/反亲和 | Pod 之间 | 「同一 Deployment 的 3 个副本分散到不同节点」 |
+
+**维护开关**：
+
+```bash
+kubectl cordon k8s-node1        # 只标记不可调度（已有 Pod 不受影响）
+kubectl drain k8s-node1 --ignore-daemonsets --delete-emptydir-data   # 腾空节点（驱逐 Pod）
+kubectl uncordon k8s-node1      # 恢复调度
+```
+
+---
+
+### 六、资源配额：ResourceQuota 与 LimitRange
+
+```yaml
+# 限制 dev 命名空间的总用量
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: dev-quota
+  namespace: dev
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.cpu: "8"
+    limits.memory: 16Gi
+    pods: "20"
+```
+
+```bash
+kubectl describe resourcequota dev-quota -n dev
+```
+
+单 Pod 的 requests/limits 则直接写在 Deployment 的 `resources` 字段里（见第 33 篇）。
+
+---
+
+### 七、一句话总结
+
+> **kubeconfig 是一本「通讯录」，记录着「连哪个集群（cluster）→ 以谁的身份（user）→ 用哪个命名空间（context）」；`kubectl config use-context` 就是翻页。** 权限靠 RBAC 三件套（Subject + Role + Binding），隔离靠 Namespace；节点调度用 label 选、用 taint 拒、用 cordon/drain 维护。
+
+---
+
+<a id="33-kubernetes-部署应用实操deploymentserviceingress配置与存储"></a>
+
+## 33. Kubernetes 部署应用实操：Deployment、Service、Ingress、配置与存储
+
+### 问题
+
+一个服务（比如前面 Docker 化过的 nucur / agenteam）怎么从镜像变成 K8s 里跑起来、能访问、能配置、能持久化的完整应用？
+
+### 解答
+
+**核心结论**：K8s 里一切都用 **YAML 声明**。一个最典型 Web 服务的完整组件是：`Deployment`（管副本 + 滚动更新）→ `Service`（稳定访问入口）→ `Ingress`（HTTP 路由，需要 ingress 控制器）→ `ConfigMap` / `Secret`（注入配置密钥）→ `PVC`（持久化存储）。写完 `kubectl apply -f` 一条命令全部生效，且**幂等**。
+
+---
+
+### 一、全景图
+
+```mermaid
+flowchart TD
+    User["🌐 用户浏览器"] --> Ingress["Ingress<br/>域名/路径路由"]
+    Ingress --> Svc["Service: web<br/>ClusterIP / NodePort"]
+    Svc --> Pod1["Pod: web-xxxx<br/>:8080"]
+    Svc --> Pod2["Pod: web-yyyy<br/>:8080"]
+    Pod1 --> CM["ConfigMap / Secret<br/>环境变量 / 配置文件"]
+    Pod1 --> PVC["PVC: data → 持久卷"]
+```
+
+---
+
+### 二、Deployment：声明「跑几个副本、什么镜像」
+
+```yaml
+# web-deployment.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: dev
+  labels:
+    app: web
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: ccr.ccs.tencentyun.com/nucur/nucur:v1.0
+          ports:
+            - containerPort: 8080
+          env:
+            - name: AGENTEAM_HTTP_ADDR
+              value: ":8080"
+          resources:
+            requests:                 # 调度依据；也是 HPA 的基准
+              cpu: 100m
+              memory: 128Mi
+            limits:                   # 超过限制会被 OOMKill / 节流
+              cpu: 500m
+              memory: 512Mi
+          readinessProbe:             # 就绪探测：不通过就不接流量
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:              # 存活探测：不通过就重启容器
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 20
+```
+
+```bash
+kubectl apply -f web-deployment.yaml
+kubectl rollout status deployment/web -n dev     # 等滚动完成
+kubectl get pods -n dev -l app=web -o wide
+```
+
+常用操作：
+
+```bash
+kubectl scale deployment/web --replicas=4 -n dev        # 扩容
+kubectl set image deployment/web web=...:v1.1 -n dev    # 换镜像 → 触发滚动更新
+kubectl rollout history deployment/web -n dev
+kubectl rollout status deployment/web -n dev
+kubectl rollout undo deployment/web -n dev              # 回滚上一版
+kubectl rollout restart deployment/web -n dev           # 原地重启（换配置后常用）
+```
+
+> **滚动更新**默认策略是 `maxSurge=25%`、`maxUnavailable=25%`：先多起一个新 Pod，就绪后删一个旧 Pod，一步步滚过去。看不懂 yaml 里各个字段？`kubectl explain deployment.spec.strategy` 有各字段解释。
+
+---
+
+### 三、Service：给 Pod 一个稳定入口
+
+Pod 的 IP 会随重建变化，Service 给一组 Pod 一个**稳定的虚拟 IP + DNS 名**：
+
+```yaml
+# web-service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: dev
+spec:
+  selector:
+    app: web                # 匹配 Pod 的 label —— 和 Deployment 的 template.labels 对上
+  ports:
+    - name: http
+      port: 80              # Service 对外（集群内）端口
+      targetPort: 8080      # 转发到容器的端口
+  type: ClusterIP           # ClusterIP / NodePort / LoadBalancer / ExternalName
+```
+
+三种最常用类型：
+
+| type | 作用 | 什么时候用 |
+|------|------|------|
+| `ClusterIP`（默认） | 仅集群内可达，分配一个虚拟 IP | 服务间调用（内部 API、DB） |
+| `NodePort` | 在每个节点开一个 30000–32767 的端口转发到 Service | 没有 LoadBalancer 的自建集群临时对外 |
+| `LoadBalancer` | 云厂商自动创建负载均衡器 | 云上生产（自建集群要装 MetalLB 之类） |
+
+```bash
+kubectl apply -f web-service.yaml
+kubectl get svc -n dev
+kubectl get endpointslices -n dev -l kubernetes.io/service-name=web   # 看后端 Pod IP
+
+# 本地临时访问，不用暴露节点端口
+kubectl port-forward svc/web 8080:80 -n dev
+curl localhost:8080
+```
+
+**集群内 DNS**：`web.dev.svc.cluster.local`（也接受短写 `web.dev` / `web`，同 namespace 下）。命名规则：`<service>.<namespace>.svc.cluster.local`。
+
+---
+
+### 四、Ingress：把 HTTP 暴露出去
+
+Service 的 NodePort 会带一个端口号，且不解析域名；**Ingress** 做的是「按域名 + 路径路由到不同 Service」，是七层入口。它**不是内置组件**，需要先装一个 Ingress 控制器：
+
+```bash
+# kind：用 ingress-nginx 官方的 kind 专用 manifest
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+
+# minikube
+minikube addons enable ingress
+
+# 通用：用 helm（见第 35 篇）
+# helm install ingress-nginx ingress-nginx/ingress-nginx --namespace ingress-nginx --create-namespace
+```
+
+> kind 下用官方那份 manifest 时，它会用 `nodeSelector: ingress-ready=true` 挑节点，所以还需要给控制面节点打上标签：`kubectl label nodes demo-control-plane ingress-ready=true`，否则控制器一直 Pending。
+
+验证控制器在跑：
+
+```bash
+kubectl get pods -n ingress-nginx
+```
+
+然后定义路由：
+
+```yaml
+# web-ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: web
+  namespace: dev
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+spec:
+  ingressClassName: nginx        # 对应控制器的 IngressClass（ingress-nginx 默认叫 nginx）
+  rules:
+    - host: web.example.com      # 把 DNS 指到入口 IP（kind 下是 localhost）
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 80
+```
+
+```bash
+kubectl apply -f web-ingress.yaml
+kubectl get ingress -n dev
+curl -H "Host: web.example.com" http://localhost/
+```
+
+> 本地 kind 想让 `localhost` 访问，需要建集群时把 80/443 映射到宿主机（见第 29 篇 `kind-multi.yaml` 的 `extraPortMappings`）。真实域名还要把 `web.example.com` 的 DNS 解析到入口 IP。
+
+---
+
+### 五、配置：ConfigMap 与 Secret
+
+不把配置写进镜像，而是运行期注入。
+
+**ConfigMap**（非敏感配置）：
+
+```bash
+kubectl create configmap web-config -n dev \
+  --from-literal=APP_ENV=production \
+  --from-literal=LOG_LEVEL=info
+```
+
+或在 yaml 里：
+
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: dev
+data:
+  APP_ENV: production
+  config.yaml: |
+    server:
+      port: 8080
+```
+
+**Secret**（密码、token）：
+
+```bash
+kubectl create secret generic db-secret -n dev \
+  --from-literal=DB_PASSWORD='s3cr3t' \
+  --from-literal=REDIS_PASSWORD='r3d1s'
+```
+
+引用方式（三种）：
+
+```yaml
+# 方式 1：全部塞成环境变量（key 名不合法时会被过滤）
+envFrom:
+  - configMapRef: { name: web-config }
+  - secretRef:    { name: db-secret }
+
+# 方式 2：精确引一个 key
+env:
+  - name: DB_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: db-secret
+        key: DB_PASSWORD
+
+# 方式 3：挂成文件（适合 nginx.conf / application.yaml 这类）
+volumes:
+  - name: config
+    configMap:
+      name: web-config
+volumeMounts:
+  - name: config
+    mountPath: /etc/web
+```
+
+> 注意：**Secret 默认只是 base64 编码，不是加密**。`kubectl get secret -o yaml` 就能解出来。生产要开 etcd 加密或接外部密钥管理（Vault 等）。
+
+---
+
+### 六、存储：Volume、PV、PVC、StorageClass
+
+| 概念 | 是什么 |
+|------|------|
+| 卷（Volume） | Pod 级挂载点，生命周期跟 Pod 走；`emptyDir` 随 Pod 删、`hostPath` 绑节点 |
+| PV（PersistentVolume） | 集群里的存储资源（一块盘/NFS/云盘） |
+| PVC（PersistentVolumeClaim） | Pod 申请存储的「订单」：多大、什么访问模式 |
+| StorageClass | 存储的「模板 + 制备器」，支持动态创建 PV |
+
+```yaml
+# 申请 1Gi 读写的存储
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: web-data
+  namespace: dev
+spec:
+  accessModes: ["ReadWriteOnce"]     # RWO / ROX / RWX
+  resources:
+    requests:
+      storage: 1Gi
+  # storageClassName: local-path     # 不写就用集群默认的 StorageClass
+```
+
+```yaml
+# Pod 内引用
+volumes:
+  - name: data
+    persistentVolumeClaim:
+      claimName: web-data
+```
+
+**先检查集群有没有默认 StorageClass**：
+
+```bash
+kubectl get storageclass
+```
+
+- **minikube**：自带 `standard`，可直接用；
+- **kind**：默认**没有** StorageClass，需要装一个制备器（最简单的 local-path）：
+
+```bash
+kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
+kubectl patch storageclass local-path -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+```
+
+- **生产**：用云盘 CSI（云厂商自带）或 NFS/ceph 等。
+
+---
+
+### 七、把整套合到一个文件里
+
+```yaml
+# all-in-one.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dev
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-config
+  namespace: dev
+data:
+  APP_ENV: production
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: dev
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+          ports: [{ containerPort: 80 }]
+          envFrom:
+            - configMapRef: { name: web-config }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: dev
+spec:
+  selector: { app: web }
+  ports: [{ port: 80, targetPort: 80 }]
+```
+
+```bash
+kubectl apply -f all-in-one.yaml
+kubectl get all -n dev
+kubectl delete -f all-in-one.yaml
+```
+
+> 文件里多个资源用 `---` 分隔即可；`kubectl apply` 可以重复执行（幂等）。改完重新 apply 就会更新。想批量看 diff：`kubectl diff -f all-in-one.yaml`。
+
+---
+
+### 八、一句话总结
+
+> **一个服务在 K8s 上的最小拼图是：Deployment 管 Pod（副本 + 自愈 + 滚动更新）→ Service 给它稳定 VIP/DNS → Ingress 把七层流量引进来；配置走 ConfigMap/Secret（不要写进镜像），存储走 PVC（先确认有 StorageClass）。** 全部写成 YAML，一条 `kubectl apply -f` 生效——这就是「声明式」：你写「想要什么」，控制器去把现实拉齐。
+
+---
+
+<a id="34-kubernetes-日常运维与故障排查"></a>
+
+## 34. Kubernetes 日常运维与故障排查
+
+### 问题
+
+集群跑起来之后，日常怎么查状态、怎么排错？Pod 一直 Pending / CrashLoopBackOff / ImagePullBackOff 分别是什么原因？
+
+### 解答
+
+**核心结论**：排查任何问题都遵循固定顺序：**看状态（`get`）→ 看事件（`describe`，Events 在最后）→ 看日志（`logs`）→ 进容器（`exec`）→ 还没头绪就上节点看 kubelet**。90% 的问题看 `describe` 底部的 Events 就能定位。
+
+---
+
+### 一、日常命令速查
+
+```bash
+# 看状态
+kubectl get nodes -o wide
+kubectl get pods -n dev -o wide
+kubectl get pods -A
+kubectl get all -n dev
+kubectl get pod -n dev -w                       # watch，实时看变化
+kubectl get pods -n dev --field-selector=status.phase!=Running
+
+# 看详情 / 事件（最关键）
+kubectl describe pod <pod> -n dev
+kubectl get events -n dev --sort-by=.lastTimestamp
+kubectl events -n dev --for pod/<pod>           # 部分版本可用
+
+# 看日志
+kubectl logs <pod> -n dev
+kubectl logs -f <pod> -n dev                     # 跟踪
+kubectl logs <pod> -n dev -c <container>         # 多容器 Pod 指定容器
+kubectl logs <pod> -n dev --previous             # 上一次重启的日志（崩溃循环时看它）
+
+# 进去 / 拷贝 / 端口转发
+kubectl exec -it <pod> -n dev -- sh
+kubectl cp <pod>:/etc/nginx/nginx.conf ./nginx.conf -n dev
+kubectl port-forward svc/web 8080:80 -n dev
+
+# 资源用量（需先装 metrics-server）
+kubectl top nodes
+kubectl top pods -n dev
+
+# 字段帮助
+kubectl explain deployment.spec.strategy
+kubectl api-resources | grep ingress
+```
+
+---
+
+### 二、Pod 状态对照表
+
+| 状态 | 含义 | 常见原因 |
+|------|------|------|
+| `Pending` | 还没调度到节点 | 资源不够、有 taint 没有 toleration、nodeSelector 匹配不到、PVC 没绑定 |
+| `ContainerCreating` | 正在创建容器 | 拉镜像中、挂载卷慢 |
+| `ImagePullBackOff` / `ErrImagePull` | 拉不到镜像 | 镜像名/标签写错、私有镜像没配 imagePullSecret、网络不通 |
+| `CrashLoopBackOff` | 容器反复崩溃重启 | 应用启动失败（配置错、依赖没起来、端口冲突）；用 `logs --previous` 看原因 |
+| `OOMKilled`（退出码 137） | 内存超过 limit | 调大 `resources.limits.memory`，或排查内存泄漏 |
+| `CreateContainerConfigError` | 容器配置有问题 | 引用的 ConfigMap / Secret 不存在或 key 缺失 |
+| `Completed` | 已正常退出（Job 正常结束） | Job / CronJob 行为，不是故障 |
+| `Error` | 退出码非 0 | 看 logs |
+| `Evicted` | 被驱逐 | 节点磁盘/内存压力（DiskPressure） |
+| `Terminating` 长时间不动 | 删不掉 | finalizer 未释放、节点失联 |
+
+---
+
+### 三、排查实例：一个 CrashLoopBackOff
+
+```bash
+# 1. 先看状态，知道是哪个 Pod、重启了几次
+kubectl get pods -n dev
+# NAME                  READY   STATUS             RESTARTS   AGE
+# web-7d9c8b9f5-abcde   0/1     CrashLoopBackOff   5          10m
+
+# 2. 看事件 —— 重点看最后 Events 那几行
+kubectl describe pod web-7d9c8b9f5-abcde -n dev
+
+# 3. 看日志（崩溃循环要看 --previous，因为当前容器已经退出了）
+kubectl logs web-7d9c8b9f5-abcde -n dev --previous
+
+# 4. 如果容器还能起来，进去手动执行它的启动命令复现
+kubectl exec -it web-7d9c8b9f5-abcde -n dev -- sh
+```
+
+常见结果：配置没注入 → `CreateContainerConfigError`；数据库连不上 → logs 里 `connection refused`，看 Service / Secret 是否对；内存爆 → `describe` 里 `Last State: Terminated, Reason: OOMKilled`。
+
+---
+
+### 四、Node NotReady 怎么查
+
+```bash
+kubectl get nodes                        # 看哪个 NotReady
+kubectl describe node k8s-node1          # Conditions 里看 Ready / DiskPressure / MemoryPressure
+```
+
+然后 ssh 到那台机器：
+
+```bash
+systemctl status kubelet                 # kubelet 挂了是最常见原因
+journalctl -u kubelet -n 100 --no-pager  # 看 kubelet 日志
+systemctl status containerd              # 运行时是否正常
+crictl ps -a | head                      # 节点上的容器
+df -h; df -i                             # 磁盘 / inode 满 → DiskPressure
+free -m; dmesg | tail                    # OOM / 内核问题
+chronyc tracking                         # 时间漂移过大（证书校验失败）
+```
+
+恢复后通常会自动变回 Ready；若挂起可 `sudo systemctl restart kubelet`。
+
+---
+
+### 五、Service / DNS / Ingress 不通怎么查
+
+**Service 没后端（Endpoints 为空）**：
+
+```bash
+kubectl get svc web -n dev
+kubectl get endpointslices -n dev -l kubernetes.io/service-name=web
+kubectl describe svc web -n dev
+```
+
+两个高频原因：
+
+1. **selector 和 Pod 的 label 对不上**：`kubectl get pods --show-labels -n dev` 对照 Service 的 `spec.selector`；
+2. **Pod 没 Ready**：readinessProbe 不通过，Endpoint 里就不放它。
+
+**集群内 DNS 不通**：
+
+```bash
+kubectl get pods -n kube-system -l k8s-app=kube-dns
+# 起一个临时 Pod 验证
+kubectl run tmp --rm -it --image=busybox:1.36 -n dev -- nslookup web.dev.svc.cluster.local
+```
+
+**Ingress 404 / 502**：
+
+```bash
+kubectl get ingress -n dev
+kubectl describe ingress web -n dev
+kubectl logs -n ingress-nginx deploy/ingress-nginx-controller --tail=100
+```
+
+404 多半是 host/path 写错或 class 没对上；502 是后端 Service 没就绪或端口写错（`port.number` 对应 Service 的 port，不是 targetPort）。
+
+---
+
+### 六、节点维护：cordon / drain / uncordon
+
+```bash
+kubectl cordon k8s-node1                                   # 停止往它调度新 Pod
+kubectl drain k8s-node1 --ignore-daemonsets --delete-emptydir-data   # 驱逐 Pod（给升级/重启腾空）
+# ... 做维护（升级 kubelet、重装等）...
+kubectl uncordon k8s-node1                                 # 恢复调度
+```
+
+`drain` 会等 Pod 结束（有优雅停机时间）；有 DaemonSet（如网络插件）必须加 `--ignore-daemonsets`。
+
+---
+
+### 七、资源容量与自动扩缩容
+
+```bash
+# 安装 metrics-server（kind 等本地集群要加 --kubelet-insecure-tls）
+kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+kubectl top nodes
+kubectl top pods -n dev
+
+# 给 Deployment 开 HPA（需要 metrics-server 且 Pod 写了 requests）
+kubectl autoscale deployment web --cpu-percent=60 --min=2 --max=6 -n dev
+kubectl get hpa -n dev
+kubectl describe hpa web -n dev
+```
+
+节点资源账本看这张：`kubectl describe node k8s-node1 | grep -A 6 "Allocated resources"`。
+
+---
+
+### 八、集群组件与备份
+
+```bash
+kubectl get pods -n kube-system                 # 控制面组件都在这
+kubeadm certs check-expiration                  # 证书到期时间（一年）
+```
+
+**etcd 快照**（控制面节点上，证书路径为 kubeadm 默认）：
+
+```bash
+sudo ETCDCTL_API=3 etcdctl \
+  --endpoints=https://127.0.0.1:2379 \
+  --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+  --cert=/etc/kubernetes/pki/etcd/server.crt \
+  --key=/etc/kubernetes/pki/etcd/server.key \
+  snapshot save /backup/etcd-$(date +%F-%H%M).db
+
+etcdctl snapshot status /backup/etcd-xxx.db -w table
+```
+
+> 建议做成定时任务；`etcdctl` 可能没有预装，需 `apt install etcd-client` 或从 etcd release 下。
+
+---
+
+### 九、调试小技巧
+
+```bash
+# distroless/无 shell 镜像：用临时容器借一个 shell 进同一命名空间
+kubectl debug -it web-7d9c8b9f5-abcde -n dev --image=busybox:1.36 --target=web
+
+# 日志按时间过滤
+kubectl logs web-xxx -n dev --since=10m --timestamps --tail=100
+```
+
+| 技巧 | 用途 |
+|------|------|
+| `kubectl get events -A --sort-by=.lastTimestamp` 后接 `tail` | 集群最近发生了什么 |
+| `kubectl get pod -o yaml` | 看 Pod 完整状态（含 `status.containerStatuses`） |
+| `kubectl get pod -o jsonpath='{.status.podIP}'` | 取字段 |
+| `kubectl rollout history deployment/web` | 看历次发布 |
+| `kubectl diff -f x.yaml` | 预演变更 |
+
+---
+
+### 十、一句话总结
+
+> **排错三板斧：`get` 看状态 → `describe` 看 Events → `logs`（崩溃看 `--previous`）。** Pod 起不来先看事件；节点故障先看 kubelet；Service 不通先看 endpoints（selector / readiness）；Ingress 不通看控制器日志。日常维护就三件事：`cordon/drain` 腾节点、备份 etcd、盯 `kubectl top`。
+
+---
+
+<a id="35-helm-入门kubernetes-的包管理器"></a>
+
+## 35. Helm 入门：Kubernetes 的包管理器
+
+### 问题
+
+每次部署都要写一堆 YAML？同一个应用部署到 dev / prod 要改一堆值？Helm 是什么，怎么用？
+
+### 解答
+
+**核心结论**：Helm 是 K8s 的**包管理器 + 模板引擎**：把一组 K8s 资源打包成一个 **Chart**，用 `values.yaml` 参数化，一条命令 `helm install / upgrade / rollback`。它解决的是「YAML 太多、环境差异难管理、版本回滚靠手工」这三件事。
+
+---
+
+### 一、为什么需要 Helm
+
+没有 Helm 的日常：
+
+- 一个服务 = Deployment + Service + Ingress + ConfigMap + Secret + PVC…，文件散落好几份；
+- dev / staging / prod 三套环境，复制粘贴一份 YAML 再手改镜像 tag、副本数、域名；
+- 发版出了事，回滚要自己翻历史存的那份 yaml 再 `kubectl apply`。
+
+Helm 把这三件事变成：
+
+| 概念 | 是什么 | 类比 |
+|------|------|------|
+| **Chart** | 一个应用的所有 K8s 资源模板 + 默认 values 的目录 | 一个 rpm/deb 包 |
+| **Repository** | 存放 Chart 的仓库 | yum 源 / npm registry |
+| **Release** | 一次 `helm install` 的实例 | 装到系统里的一个软件实例 |
+| **Revision** | Release 的每次变更版本号 | `helm upgrade` 一次 +1，可回滚 |
+
+---
+
+### 二、安装 Helm
+
+```bash
+# macOS
+brew install helm
+
+# Linux 一键脚本
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+
+# 或从 release 下载二进制
+# https://github.com/helm/helm/releases
+
+helm version
+```
+
+> Helm 3 不再需要 Tiller（Helm 2 的集群内组件），而是直接用 kubeconfig 访问集群——所以 `helm` 能不能用，取决于你的 `kubectl` 能不能连上集群。
+
+---
+
+### 三、用现成的 Chart
+
+```bash
+helm repo add ingress-nginx https://kubernetes.github.io/ingress-nginx
+helm repo update
+helm search repo ingress-nginx
+helm show values ingress-nginx/ingress-nginx | head -40
+
+# 安装 ingress-nginx（就是第 33 篇里说的那个控制器）
+helm install ingress-nginx ingress-nginx/ingress-nginx \
+  --namespace ingress-nginx --create-namespace
+```
+
+升级与回滚：
+
+```bash
+helm upgrade ingress-nginx ingress-nginx/ingress-nginx \
+  -n ingress-nginx --set controller.replicaCount=2
+helm history ingress-nginx -n ingress-nginx
+helm rollback ingress-nginx 1 -n ingress-nginx     # 回滚到 revision 1
+helm uninstall ingress-nginx -n ingress-nginx
+```
+
+也可以 `helm install -f my-values.yaml` 用文件代替 `--set`（推荐，可提交 git）。
+
+> 常用 Chart 仓库：`ingress-nginx`、`cert-manager`（`https://charts.jetstack.io`）、`metrics-server`（`https://kubernetes-sigs.github.io/metrics-server/`）、`prometheus-community`（`https://prometheus-community.github.io/helm-charts`）。正式用之前 `helm show values <chart>` 看一眼可配项。
+
+---
+
+### 四、自己写一个 Chart
+
+```bash
+helm create myapp
+```
+
+生成的结构（核心几项）：
+
+```text
+myapp/
+├── Chart.yaml          # 名称、版本、appVersion
+├── values.yaml         # 默认参数
+└── templates/          # Go 模板，渲染成 K8s YAML
+    ├── deployment.yaml
+    ├── service.yaml
+    ├── ingress.yaml
+    ├── serviceaccount.yaml
+    ├── hpa.yaml
+    ├── _helpers.tpl     # 可复用的模板片段
+    └── NOTES.txt        # 安装后显示的提示
+```
+
+**values.yaml** 里放可调参数：
+
+```yaml
+replicaCount: 2
+image:
+  repository: nginx
+  tag: "1.27"
+service:
+  type: ClusterIP
+  port: 80
+ingress:
+  enabled: false
+  className: nginx
+  hosts:
+    - host: chart-example.local
+```
+
+**templates/deployment.yaml** 里用 `{{ .Values.xxx }}` 取值：
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "myapp.fullname" . }}
+  labels:
+    {{- include "myapp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "myapp.selectorLabels" . | nindent 6 }}
+  template:
+    spec:
+      containers:
+        - name: {{ .Chart.Name }}
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          ports:
+            - containerPort: 80
+```
+
+几个常用内置对象/函数：
+
+| 写法 | 含义 |
+|------|------|
+| `{{ .Values.replicaCount }}` | values.yaml 里的值 |
+| `{{ .Release.Name }}` | 本次安装的 release 名 |
+| `{{ .Release.Namespace }}` | 命名空间 |
+| `{{ .Chart.Name }}` / `.Chart.Version` | Chart.yaml 里的名称 / 版本 |
+| `default` 函数 | 给未配置的值补默认值（如 `default "y" .Values.x`） |
+| `quote` / `toYaml` / `nindent 4` | 字符串加引号 / 转 YAML / 缩进 |
+| `{{- if .Values.ingress.enabled }} ... {{- end }}` | 条件渲染 |
+
+> 管道写法在模板里很常见，例如 `{{ .Values.x | default "y" }}`、`{{ include "myapp.labels" . | nindent 4 }}`；因为竖线在 Markdown 表格里会拆列，这里只放在正文中演示。
+
+本地校验与渲染（不连集群也能看最终 YAML）：
+
+```bash
+helm lint myapp
+helm template myapp ./myapp
+helm template myapp ./myapp --set image.tag=v1.1.0 -f prod-values.yaml
+```
+
+安装/升级（`--install` 让「没装就装、装了就更」一步到位，CI 常用）：
+
+```bash
+helm upgrade --install myapp ./myapp -n dev --create-namespace
+helm upgrade --install myapp ./myapp -n dev -f prod-values.yaml --set image.tag=v1.2.0
+```
+
+打包分发：
+
+```bash
+helm package myapp                  # 生成 myapp-0.1.0.tgz
+```
+
+---
+
+### 五、常用命令速查
+
+| 目的 | 命令 |
+|------|------|
+| 加仓库 / 更新索引 | `helm repo add <name> <url>` / `helm repo update` |
+| 搜 chart | `helm search repo <keyword>` |
+| 看 chart 可配项 | `helm show values <repo/chart>` |
+| 安装 | `helm install <release> <chart> [-n ns --create-namespace] [-f v.yaml]` |
+| 安装或升级 | `helm upgrade --install <release> <chart>` |
+| 列出 release | `helm list -A` |
+| 看状态 / 值 / 渲染结果 | `helm status` / `helm get values` / `helm get manifest` |
+| 历史 / 回滚 | `helm history <release>` / `helm rollback <release> <revision>` |
+| 本地渲染 / 校验 | `helm template <release> <chart>` / `helm lint <chart>` |
+| 卸载 | `helm uninstall <release>` |
+
+---
+
+### 六、一句话总结
+
+> **Helm = K8s 的「模板 + 包管理 + 版本管理」。** Chart 是一套参数化的 K8s 模板，`values.yaml` 管环境差异，`helm install / upgrade / rollback` 管发布与回滚。能用现成 Chart 就用现成的（`helm repo add`）；自己写就从 `helm create` 起步，`helm template` 先看渲染结果再 apply。
 
 ---
 
