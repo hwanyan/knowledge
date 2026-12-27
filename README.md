@@ -123,6 +123,7 @@
 - [3. Kafka 副本与高可用：Replica、Leader / Follower、ISR 与 acks、min.insync.replicas](#3-kafka-副本与高可用replicaleader-followerisr-与-ackmin-insync-replicas)
 - [4. 用 Docker 在本地跑通 Kafka 第一条消息：从部署、创建 Topic 到生产、消费、重放](#4-用-docker-在本地跑通-kafka-第一条消息从部署创建-topic-到生产消费重放)
 - [5. Kafka 的 Partition 与 Consumer Group：组内分区归属、Offset 与削峰配置](#5-kafka-的-partition-与-consumer-group组内分区归属offset-与削峰配置)
+- [6. 用 Go（kafka-go）实现第一个生产者与消费者：先起消费者、再发消息的完整流程](#6-用-gokafka-go实现第一个生产者与消费者先起消费者再发消息的完整流程)
 
 ### Agent相关
 
@@ -19734,6 +19735,8 @@ docker compose down
 
 > **「建一个目录 + 一份 `compose.yaml` + `docker compose up -d`」就是一个本地 Kafka。** 之后所有操作都用 `docker exec -it local-kafka ...` 借容器里的脚本完成：`kafka-topics.sh` 建 Topic 和看元数据，`kafka-console-producer.sh` 写消息，`kafka-console-consumer.sh` 读消息。不加 `--from-beginning` 是实时追新，加了是历史重放，**同一个 Group 内一个分区只被一个消费者处理，不同 Group 各读一份**。
 
+> 命令行跑通之后，用 Go 代码实现同样的生产与消费，见《消息队列相关 #6》。
+
 ---
 
 <a id="5-kafka-的-partition-与-consumer-group组内分区归属offset-与削峰配置"></a>
@@ -20042,6 +20045,344 @@ docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 ### 十、一句话总结
 
 > **Partition 决定「数据切成几份、每份有序」，Group 决定「这群消费者怎么分工」。** 组内分工的规则是「分区归属互斥」，不是「消息抢夺」；Offset 记在 Group 和 Partition 上，所以换 Group 可以从头读，同组换消费者则接着读。削峰要用「**一个 Group + 多个消费者 + 多个 Partition**」，Partition 数是同组并行度的上限；多开 Group 是广播，会让每条消息被重复处理。
+
+---
+
+<a id="6-用-gokafka-go实现第一个生产者与消费者先起消费者再发消息的完整流程"></a>
+
+## 6. 用 Go（kafka-go）实现第一个生产者与消费者：先起消费者、再发消息的完整流程
+
+### 问题
+
+1. 已经用 Docker 跑起了本地 Kafka，如何用 Go 写一个最简单的生产者和消费者，跑通「Kafka 容器在跑 → 准备 Go 模块和两个程序 → 先起消费者 → 再跑生产者 → 观察输出」？
+2. 代码里每个配置项是什么意思？它和之前命令行（`kafka-console-consumer.sh`）的行为有什么不同？如何用代码验证 Offset 续读、换 Group 重读、带 Key 进入固定分区？
+
+### 解答
+
+**核心结论**：
+
+- 用 `github.com/segmentio/kafka-go` 这个纯 Go 客户端（不依赖 C 库），**消费者是常驻进程，在循环里阻塞等待消息；生产者是一次性进程，发完就退出**，两者天然不对称。
+- 推荐运行顺序：**先起消费者，再跑生产者**，这样能直观看到「消息一到，消费者立刻打印」。
+- `kafka-go` 的消费者在指定 `GroupID` 时：**新 Group 默认从最早的消息开始读**（`FirstOffset`），这和命令行消费者默认从最新位置读（`latest`）**不同**；`ReadMessage` 会**自动提交 Offset**，所以重启后接着读。
+- `kafka-go` 的 `Writer` 有两个容易忽略的默认值：**`RequiredAcks` 默认是 `RequireNone`（相当于 `acks=0`，发出去不等确认）**，**默认分区器是轮询，不会按 Key 哈希**。要对应《#3》《#2》里的语义，需要显式配置。
+- 本篇依赖《#4》里已经跑起来的 `local-kafka` 容器和 `quickstart-events` Topic。
+
+---
+
+### 一、整体流程
+
+```
+Kafka 容器 running（~/kafka-demo，见 #4）
+   │
+   ▼
+建 Go 模块，写 producer/ 与 consumer/ 两个程序
+   │
+   ▼
+终端 A：cd consumer && go run .     ← 先起消费者，阻塞等消息
+   │
+   ▼
+终端 B：cd producer && go run .     ← 再发消息，发完退出
+   │
+   ▼
+终端 A 打印 partition / offset / value
+   │
+   ▼
+重复终端 B → 验证持续消费；Ctrl-C 重启消费者 → 验证 Offset 续读
+```
+
+**前提检查**：Kafka 容器必须在运行。
+
+```bash
+cd ~/kafka-demo
+docker compose ps          # local-kafka 为 running 才继续
+# 如果之前 down 过：docker compose up -d
+```
+
+如果 `quickstart-events` 这个 Topic 不存在（比如你 `down` 过，数据没挂载），按《#4》第五节重新创建。
+
+---
+
+### 二、建 Go 项目
+
+在宿主机上**另建一个目录**，和放 `compose.yaml` 的 Kafka 目录分开：
+
+```bash
+mkdir -p ~/kafka-go-demo && cd ~/kafka-go-demo
+go mod init kafka-go-demo
+go get github.com/segmentio/kafka-go
+```
+
+> 国内网络 `go get` 很慢或失败时，参考《后台开发相关 #18：Go 模块从哪里下载》，配置 `GOPROXY`。
+
+目录结构：
+
+```
+~/kafka-go-demo/
+├── go.mod
+├── go.sum
+├── producer/
+│   └── main.go
+└── consumer/
+    └── main.go
+```
+
+**为什么分成两个子目录**：两个程序的入口都是 `package main` 里的 `main()`，放在同一个目录会冲突。分开后，每个目录就是一个独立的可执行程序，在各自目录里 `go run .` 即可。
+
+---
+
+### 三、消费者程序
+
+`consumer/main.go`：
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/segmentio/kafka-go"
+)
+
+func main() {
+	r := kafka.NewReader(kafka.ReaderConfig{
+		Brokers: []string{"localhost:9092"},
+		Topic:   "quickstart-events",
+		GroupID: "go-demo-group",
+	})
+	defer r.Close()
+
+	for {
+		m, err := r.ReadMessage(context.Background())
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Printf("partition=%d offset=%d key=%s value=%s\n",
+			m.Partition, m.Offset, string(m.Key), string(m.Value))
+	}
+}
+```
+
+逐项解释：
+
+| 代码 | 含义 |
+|------|------|
+| `Brokers: []string{"localhost:9092"}` | 引导地址（bootstrap），连上后客户端会拿到集群完整元数据。这里连的是宿主机映射出来的 9092，对应 `compose.yaml` 里的 `KAFKA_ADVERTISED_LISTENERS` |
+| `Topic` | 订阅哪个 Topic |
+| `GroupID: "go-demo-group"` | **加入这个消费者组**，Offset 记在这个 Group 名下。不指定 `GroupID` 时 Reader 不使用组协调，需要自己指定分区，也没有 Offset 提交 |
+| `r.ReadMessage(ctx)` | **阻塞**直到有新消息；使用 `GroupID` 时，**调用时会自动提交 Offset** |
+| `m.Partition / m.Offset / m.Key / m.Value` | 这条消息所在分区、在分区内的编号、Key、内容（字节） |
+
+> 打印里特意带上了 `partition` 和 `key`，这样可以直接对应《#2》里的概念，也方便后面观察 Key 路由。
+
+两点注意：
+
+- **`ReadMessage` 自动提交意味着「先提交、再处理」**：如果读到消息后、处理完之前程序崩溃，这条消息就不会再被投递，可能丢处理。要做到「处理完再提交」，用 `FetchMessage` + 手动 `CommitMessages`。入门阶段先用 `ReadMessage`。
+- 这里用 `log.Fatal` 处理错误，程序会直接退出；真实项目里应结合 `context` 做优雅退出、重试等。
+
+---
+
+### 四、生产者程序
+
+`producer/main.go`：
+
+```go
+package main
+
+import (
+	"context"
+	"log"
+
+	"github.com/segmentio/kafka-go"
+)
+
+func main() {
+	w := &kafka.Writer{
+		Addr:         kafka.TCP("localhost:9092"),
+		Topic:        "quickstart-events",
+		RequiredAcks: kafka.RequireAll,
+	}
+	defer w.Close()
+
+	err := w.WriteMessages(context.Background(),
+		kafka.Message{Value: []byte("hello from Go producer")},
+	)
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Println("sent")
+}
+```
+
+逐项解释：
+
+| 代码 | 含义 |
+|------|------|
+| `Addr: kafka.TCP("localhost:9092")` | Broker 地址 |
+| `Topic` | 写入哪个 Topic（设置后，每条 Message 不能再自带 Topic） |
+| `RequiredAcks: kafka.RequireAll` | 等 **ISR 全部副本确认**才算成功，对应《#3》里的 `acks=all` |
+| `w.WriteMessages(ctx, msgs...)` | **同步发送**（默认 `Async=false`），返回时已经拿到结果；失败返回 `error` |
+| `w.Close()` | 关闭前会把缓冲里还没发出的消息刷出去 |
+
+**两个容易忽略的默认值：**
+
+| 默认值 | 影响 |
+|------|------|
+| `RequiredAcks` 默认是 `RequireNone`（相当于 `acks=0`） | 不显式设置的话，「发送成功」只代表**写到了网络**，Broker 没确认也不会报错，可能静默丢消息。所以示例里显式设为 `RequireAll`（单节点下与 `RequireOne` 效果相同，但养成习惯有意义） |
+| `BatchTimeout` 默认约 1 秒 | `Writer` 会先攒一批再发，**只发 1 条时，`WriteMessages` 可能最多等约 1 秒才返回**，所以看到 `sent` 稍微有延迟是正常的，不是卡住。想立刻发出可设置 `BatchTimeout: 10 * time.Millisecond`，或把 `BatchSize` 设为 1 |
+
+---
+
+### 五、运行与观察
+
+**终端 A：先启动消费者**
+
+```bash
+cd ~/kafka-go-demo/consumer
+go run .
+```
+
+终端会**卡住不动**，这是正常的：消费者在循环里 `ReadMessage`，等新消息。**不要关这个终端。**
+
+> 如果你之前用命令行往 `quickstart-events` 里发过消息，这里启动后会**立刻打印出历史消息**，例如：
+>
+> ```
+> partition=0 offset=0 key= value=This is my first event
+> partition=0 offset=1 key= value=This is my second event
+> ...
+> ```
+>
+> 原因：`go-demo-group` 是**新 Group**，还没有已提交的 Offset；`kafka-go` 的 `StartOffset` 默认是 `FirstOffset`（最早），所以从 Offset 0 开始追。**这不是错误**，也和命令行消费者默认读「最新」不同（见下文对比表）。
+
+**终端 B：再运行生产者**
+
+```bash
+cd ~/kafka-go-demo/producer
+go run .
+```
+
+终端 B 会打印（日期时间因时而异）后退出：
+
+```
+yyyy/mm/dd hh:mm:ss sent
+```
+
+**回到终端 A**，会多出一行：
+
+```
+partition=0 offset=5 key= value=hello from Go producer
+```
+
+`partition` 是分区号（这个 Topic 只有 1 个分区，所以是 0）；`offset` 是这条消息在分区内的编号（接着之前的消息往后排）；`value` 是发送的字节内容；没带 Key，所以 `key=` 为空。
+
+**继续观察持续消费**：在终端 B 重复执行 `go run .`，每执行一次，终端 A 就多打印一行。**消费者是常驻进程，生产者是一次性进程，这个不对称是正常的**：生产完就退出，消费要一直等。
+
+---
+
+### 六、用代码验证 Offset 与 Group 的行为
+
+**1. 关掉消费者再重开：Offset 续读**
+
+在终端 A 按 `Ctrl-C` 停掉，再 `go run .`。因为 `go-demo-group` 已经提交过 Offset，它会**从上次的位置继续**，不会重读已经读过的消息。对应：**Offset 是 Group 级、持久化的**（见《#5》）。
+
+**2. 换一个 GroupID：从头再读一遍**
+
+把 `GroupID` 改成 `"go-demo-group-2"`，再 `go run .`。新 Group 没有提交过 Offset，默认 `FirstOffset`，会把所有历史消息**再读一遍**。对应：**不同 Group 各自独立消费全量**。
+
+**3. 用命令行查看 Group 进度**
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-consumer-groups.sh \
+  --describe \
+  --group go-demo-group \
+  --bootstrap-server localhost:9092
+```
+
+看 `CURRENT-OFFSET`、`LOG-END-OFFSET`、`LAG`，确认消费者真的在推进 Offset（字段含义见《#5》第三节）。
+
+**4. Go 消费者与命令行消费者的行为对比**
+
+| 对比项 | 命令行 `kafka-console-consumer.sh` | Go `kafka-go`（指定 GroupID） |
+|------|------|------|
+| 新 Group 首次消费的起点 | 默认**最新**位置（`auto.offset.reset=latest`），看不到历史消息 | 默认**最早**位置（`StartOffset=FirstOffset`），会先读出所有历史消息 |
+| 不指定 Group | 自动生成随机临时 Group | 不使用组协调，不提交 Offset |
+| 提交 Offset | 自动 | `ReadMessage` 自动提交 |
+
+> 想让 Go 消费者像命令行那样只读新消息，设置 `StartOffset: kafka.LastOffset`（只对「还没有已提交 Offset 的新 Group」生效）。
+
+---
+
+### 七、进阶：带 Key 发送，观察同一个 Key 进同一个分区
+
+`quickstart-events` 只有 1 个分区，看不出路由效果。先用《#5》里的方式建一个 2 分区的 Topic（已建过就跳过）：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-topics.sh \
+  --create --topic multi-partition-events --partitions 2 \
+  --bootstrap-server localhost:9092
+```
+
+**关键点：`kafka-go` 的默认分区器是轮询，不是按 Key 哈希。** 要让「同一个 Key 进同一个分区」，必须显式指定 `Balancer: &kafka.Hash{}`。
+
+`keyprod/main.go`（可放在项目里新建一个目录运行）：
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/segmentio/kafka-go"
+)
+
+func main() {
+	w := &kafka.Writer{
+		Addr:         kafka.TCP("localhost:9092"),
+		Topic:        "multi-partition-events",
+		Balancer:     &kafka.Hash{}, // 按 Key 哈希选分区
+		RequiredAcks: kafka.RequireAll,
+	}
+	defer w.Close()
+
+	var msgs []kafka.Message
+	for i := 0; i < 10; i++ {
+		msgs = append(msgs, kafka.Message{
+			Key:   []byte(fmt.Sprintf("user-%d", i%3)), // 3 种 Key 轮流出现
+			Value: []byte(fmt.Sprintf("msg-%d", i)),
+		})
+	}
+	if err := w.WriteMessages(context.Background(), msgs...); err != nil {
+		log.Fatal(err)
+	}
+	log.Println("sent 10 messages")
+}
+```
+
+把消费者的 `Topic` 改成 `multi-partition-events`、`GroupID` 改成新名字（如 `go-demo-group-key`），重新运行消费者，再运行这个生产者。观察输出里的 `partition` 和 `key`：**相同的 `key`（如 `user-0`）始终出现在同一个 `partition`**，同一个 Key 内部的 `offset` 也是递增的。
+
+> 注意：`kafka-go` 的 `Hash` 分区器用的是 FNV-1a，**和 Java 客户端的 murmur2 不一样**，所以同一个 Key 在 Go 客户端和 Java 客户端下可能进不同的分区。多语言混合写同一个 Topic 时要统一分区策略（见《#2》）。
+
+---
+
+### 八、常见问题
+
+| 现象 | 原因与处理 |
+|------|------|
+| 在项目根目录 `go run .` 报 `no Go files` | 根目录没有 `.go` 文件。必须 `cd` 到 `producer/` 或 `consumer/` 子目录再执行 |
+| 消费者终端一直不动 | 设计如此：它在阻塞等消息，不是卡死。`Ctrl-C` 退出 |
+| 报连接错误（`connection refused` 等） | 先确认 Kafka 容器在跑（`docker compose ps`）、`localhost:9092` 可达；再用 `docker logs local-kafka` 看启动有没有异常。如果端口在 `compose.yaml` 里绑定了 `127.0.0.1:9092`，Go 程序必须和 Kafka 在**同一台机器**上运行 |
+| 程序不在宿主机上运行（在另一台机器或另一个容器里），连得上 9092 却读写失败 | `KAFKA_ADVERTISED_LISTENERS` 配的是 `localhost:9092`，客户端拿到元数据后会再去连 `localhost:9092`，也就是**连回自己**。需要把它改成客户端能访问到的地址 |
+| 报 Topic 不存在 / `Unknown Topic Or Partition` | 先用 `kafka-topics.sh --create` 创建，见《#4》。`kafka-go` 的 `Writer` 默认不自动建 Topic |
+| 带 Key 发送，但同一个 Key 落在不同分区 | 没有设置 `Balancer: &kafka.Hash{}`，默认是轮询 |
+
+---
+
+### 九、一句话总结
+
+> **跑通顺序：Kafka 容器 running → 建 Go 模块、写 `producer/` 和 `consumer/` → 终端 A 先起消费者（阻塞等消息）→ 终端 B 再发消息（发完退出）→ 终端 A 打印 `partition / offset / value`。** 消费者靠 `GroupID` 记录进度，重启接着读，换 Group 从头读；生产者用 `kafka-go` 时记得显式设置 `RequiredAcks` 和（需要按 Key 路由时的）`Balancer`，两者默认都不是你以为的值。
 
 ---
 
