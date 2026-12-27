@@ -120,6 +120,9 @@
 
 - [1. 消息队列是什么：异步、解耦与两种消息模型](#1-消息队列是什么异步解耦与两种消息模型)
 - [2. Kafka 核心概念：Topic、Partition、Offset、Broker 与 Consumer Group](#2-kafka-核心概念topicpartitionoffsetbrokerconsumer-group)
+- [3. Kafka 副本与高可用：Replica、Leader / Follower、ISR 与 acks、min.insync.replicas](#3-kafka-副本与高可用replicaleader-followerisr-与-ackmin-insync-replicas)
+- [4. 用 Docker 在本地跑通 Kafka 第一条消息：从部署、创建 Topic 到生产、消费、重放](#4-用-docker-在本地跑通-kafka-第一条消息从部署创建-topic-到生产消费重放)
+- [5. Kafka 的 Partition 与 Consumer Group：组内分区归属、Offset 与削峰配置](#5-kafka-的-partition-与-consumer-group组内分区归属offset-与削峰配置)
 
 ### Agent相关
 
@@ -19052,7 +19055,9 @@ SELECT version();
 
 ### 问题
 
-为什么要用 Kafka，而不是自己用 Redis List 或 Go channel 写一个队列？Kafka 里的 Topic、Partition、Offset、Broker、Consumer Group 分别是什么？
+1. 为什么要用 Kafka，而不是自己用 Redis List 或 Go channel 写一个队列？
+2. Kafka 里的 Topic、Partition、Offset、Broker、Consumer Group 分别是什么？
+3. 一个 Topic 下的多个 Partition，是各自持有全量数据，还是有分发策略？一条消息会被写进哪个 Partition？
 
 ### 解答
 
@@ -19088,6 +19093,30 @@ Topic 是消息的**逻辑分类**，类似快递按「生鲜」「文件」「�
 
 > **Kafka 只保证分区内有序，不保证 Topic 全局有序。** 如果需要「同一笔订单的消息按顺序处理」，就要把同一笔订单的消息路由到同一个 Partition（通常用 **Key** 来做）。
 
+**多个 Partition 是「分片」，不是「复制」：一条消息只会进入一个 Partition。**
+
+- 生产者路由的最终结果，永远是为这条消息选出**一个**分区 ID，消息只写入这一个分区，不会同时复制到所有分区。
+- 所以单个 Partition 只持有 Topic 的**一部分**数据；**Topic 的全量数据 = 所有 Partition 之和**。
+- 要区分的是副本（Replica）：它存的是**单个 Partition 的全量数据**，是分区内部的冗余机制，不是 Topic 级别的全量复制（见《消息队列相关 #3》）。
+
+**消息会进哪个 Partition：生产端的分发策略**
+
+分区是由**生产者客户端**在发送前选定的（不是 Broker 决定的），按下面的优先级：
+
+| 情况 | 分区怎么选 | 适用场景 |
+|------|------|------|
+| 发送时**显式指定了分区号** | 直接用指定的分区 | 极少用，需要完全自己掌控路由时 |
+| 消息**带 Key** | 对 Key 做哈希，再对分区数取模（Java 客户端用 murmur2），**同一个 Key 永远进同一个分区** | 需要「同一订单 / 同一用户的消息有序」 |
+| 消息**不带 Key** | 由客户端的默认分区器分散。Java 客户端采用「粘性」策略：先把一批消息送到同一个分区，批次发出后再换分区，长期看分布近似均匀 | 不关心顺序，只想把负载摊开 |
+| 配置了**自定义分区器** | 按自己写的规则返回分区号 | 有特殊路由需求（如按地区、按租户） |
+
+几点注意：
+
+- **不带 Key 时，短时间内的消息可能集中在同一个分区**（比如手敲几条消息做实验时），这是粘性策略的正常表现，不是分发不均。
+- **哈希取模依赖分区数**：Topic **增加分区**之后，同一个 Key 可能被路由到新的分区，会破坏「同一个 Key 的消息有序」的语义；分区数通常只能增、不能减，设计时要预留。
+- 不同语言客户端的默认分区实现和哈希算法不完全一致，**多种语言的客户端混合写同一个 Topic 时，同一个 Key 不一定进同一个分区**，需要统一分区策略。
+- 「谁来读哪个分区」是消费端的事，由 Consumer Group 决定，见《消息队列相关 #5》。
+
 #### 3. Offset：消息在分区里的「座位号」
 
 每条消息在它所属的 Partition 里有一个**唯一且递增的编号**，叫 Offset。Offset 由消费者自己维护：读完一条，就把自己的 Offset 往前推一格。
@@ -19099,6 +19128,8 @@ Topic 是消息的**逻辑分类**，类似快递按「生鲜」「文件」「�
 一个 Kafka 集群由一个或多个 Broker 组成，**每个 Broker 是一台服务器上的 Kafka 进程**。Partition 分布在不同的 Broker 上，所以 Topic 的数据可以分散到多台机器。
 
 例如在本地用 Docker 起一个 Kafka 容器，就是一个单节点集群，也就是一个 Broker。
+
+> Partition 还可以有多个副本（Replica）分布在不同 Broker 上，用来做容错，涉及 Leader / Follower、ISR 等概念，见《消息队列相关 #3》。动手实践见《#4》。
 
 #### 5. Producer 和 Consumer：发件人和收件人
 
@@ -19158,6 +19189,859 @@ Topic（分成多个 Partition）
 ### 五、一句话总结
 
 > **Kafka = 持久化、可分区扩展、可重放的分布式消息日志。** 消息按 Topic 分类，Topic 拆成多个有序的 Partition 分散在多个 Broker 上；每条消息有 Offset，由各个 Consumer Group 自己维护消费进度。想让多个服务都收到同一条消息，就用不同的 Consumer Group；想让多个实例分担处理，就放进同一个 Consumer Group。
+
+---
+
+<a id="3-kafka-副本与高可用replicaleader-followerisr-与-ackmin-insync-replicas"></a>
+
+## 3. Kafka 副本与高可用：Replica、Leader / Follower、ISR 与 acks、min.insync.replicas
+
+### 问题
+
+1. Partition（分区）和 Replica（副本）是什么关系？Leader 和 Follower 各做什么？既然读写都只找 Leader，Follower 平时不干活，它存在的意义是什么？Leader 挂了会发生什么，是 Follower 自动「升级为 master」吗？
+2. 生产环境常见的 `replication.factor=3` + `min.insync.replicas=2` + `acks=all` 这一组配置里，每个名词分别是什么意思？合起来能保证什么、不能保证什么？
+
+### 解答
+
+**核心结论**：
+
+- **Partition 是「切分」，Replica 是「拷贝」**，两者是不同维度：`PartitionCount` 决定并行度，`ReplicationFactor` 决定容错能力。
+- 同一个 Partition 的多个 Replica 中，**同一时刻只有一个 Leader**（处理所有读写），其余是 **Follower**（只负责从 Leader 拉取数据保持同步）。
+- Follower 的价值不在分担读压力，而在**热备、数据冗余、充当选主候选池**。Leader 挂了，由 **Controller** 从 **ISR**（与 Leader 保持同步的副本集合）里选出新 Leader，不是 Follower 自己抢。
+- `replication.factor` 管「存几份」，`min.insync.replicas` 管「至少几份同步才允许写入」，`acks` 管「Producer 等多少确认才算发送成功」，三者作用在不同层，要配合使用。
+
+> 术语提醒：Kafka 里没有 master / slave，用的是 **Leader / Follower**。
+
+---
+
+### 一、先理清层次：Topic → Partition → Replica → Leader / Follower
+
+很多困惑来自把「分区」和「副本」揉在一起，按从外到内的顺序看：
+
+| 层次 | 是什么 | 一句话 |
+|------|------|------|
+| **Topic** | 逻辑分类 | 只是一个名字，本身不存数据 |
+| **Partition** | Topic 的**水平切分** | 每个 Partition 是独立的、有序的追加日志，有自己的 Offset 序列，是数据存放和并行处理的基本单位 |
+| **Replica** | Partition 的**物理拷贝** | 每份副本放在不同的 Broker 上，是「同一个分片的拷贝」，**不是新分区** |
+| **Leader / Follower** | Replica 的**角色** | 同一 Partition 的多个 Replica 里，1 个 Leader，其余 Follower |
+
+两个维度互相独立：
+
+```
+PartitionCount: 3      → Topic 被切成 3 份，并行度是 3
+ReplicationFactor: 3   → 每一份分区有 3 个拷贝，数据可容忍丢失 2 份（还剩 1 份）
+```
+
+> 注意：「Kafka 保证有序」指的是**同一个 Partition 内有序**，不同 Partition 之间没有顺序保证（见《消息队列相关 #2》）。
+
+---
+
+### 二、具体数字：2 个 Partition × 3 个副本
+
+假设集群有 3 个 Broker（ID 为 1、2、3），创建 Topic `orders`，`PartitionCount=2`、`ReplicationFactor=3`。
+
+总共有 2 × 3 = **6 个 Replica**，分布在 3 台 Broker 上，大致是：
+
+```
+Partition 0:  Leader = Broker 1,   Follower = Broker 2、Broker 3
+Partition 1:  Leader = Broker 2,   Follower = Broker 3、Broker 1
+```
+
+- 每个 Partition 有 3 个 Replica，其中 1 个 Leader、2 个 Follower，即 **Follower 数量 = replication.factor − 1**。
+- 各个 Partition 的 Leader 会**分散在不同 Broker 上**，让读写压力均摊，而不是全压在一台机器上。
+
+---
+
+### 三、Leader 与 Follower：各做什么，Follower 有什么意义
+
+| 角色 | 职责 |
+|------|------|
+| **Leader** | **唯一**处理客户端读写请求的副本。Producer 写、Consumer 读，都只找它 |
+| **Follower** | 不直接服务客户端，只做一件事：**主动向 Leader 拉取消息，保持和自己同步** |
+
+既然读写都找 Leader，Follower 平时「不干活」，为什么还要它？按重要性排三点：
+
+**意义 1：热备，故障时能立刻顶上**
+
+Follower 不是「冷备份」，它一直在同步 Leader 的数据。Leader 挂掉时，ISR 里的 Follower 已经拥有几乎完整的数据，可以立刻被选为新 Leader，服务中断时间很短。如果平时不同步、故障时才去拷贝，恢复会很慢，还可能丢数据。
+
+**意义 2：数据冗余，防磁盘损坏**
+
+Leader 所在机器的磁盘坏了，数据还在 Follower 上，即「多一份拷贝多一份安全」。
+
+**意义 3：选举候选池**
+
+Kafka 的故障切换**只从 ISR 里选新 Leader**。Follower 保持在 ISR 里，才有资格被选上；长期落后的 Follower 会被踢出 ISR，故障时就不能当 Leader。所以「保持同步」这件事本身很重要。
+
+> **Follower 默认不服务客户端读请求。** Kafka 2.4 起支持让 Consumer 从最近的副本读取（用于跨机房就近读、节省流量），但默认关闭，Consumer 默认只读 Leader。所以 Follower 的价值是容错和选举，不是分担读压力。
+
+---
+
+### 四、ISR：与 Leader 保持同步的副本集合
+
+**ISR（In-Sync Replicas）= 当前跟得上 Leader 的副本集合，包含 Leader 自己。** 这是 Kafka 高可用的核心概念。
+
+- 一个 Follower 如果拉取落后太久（超过 `replica.lag.time.max.ms`，默认 30 秒），就会被**踢出 ISR**；追上来之后再**加回去**。
+- 被踢出 ISR 的副本不参与写入确认，也不能被选为新 Leader。
+
+为什么重要：Kafka 的故障切换**不采用多数派投票**，而是只从 ISR 里选新 Leader。因此：
+
+- 只要 ISR 里还有副本，就能选出新 Leader，服务不中断；
+- 配合 `acks=all` 和 `min.insync.replicas`，可以保证「已确认的消息不丢」（见下文）。
+
+---
+
+### 五、Leader 挂了到底发生什么
+
+**不是 Follower 自己「升级」，而是 Controller 触发选举。**
+
+```
+1. Controller（集群里负责管理分区状态的角色）检测到 Leader 失联
+        │
+        ▼
+2. Controller 从该分区的 ISR 列表中选一个 Follower 作为新 Leader
+        │
+        ▼
+3. 更新集群元数据，其余 Follower 改为向新 Leader 同步
+        │
+        ▼
+4. Producer / Consumer 刷新元数据，自动连到新 Leader
+```
+
+整个过程自动完成，但机制是「Controller 从 ISR 里选」，不是「某个 Follower 自动变成 master」。
+
+---
+
+### 六、三个配置逐个讲：replication.factor、min.insync.replicas、acks
+
+三者经常一起出现，但**作用在不同层**：前两个是 Topic / Broker 侧配置，第三个是 Producer 侧配置。
+
+#### 1. replication.factor（复制因子）
+
+- **含义**：每个 Partition 有多少份副本，创建 Topic 时指定。
+- `replication.factor=3`：每个分区 3 份拷贝，分布在 3 个不同 Broker 上。
+- **它决定的是容错上限**：3 份副本，数据最多可容忍丢失 2 份（还剩 1 份）。
+- **它不决定写入要等几份确认**，那是 `acks` 和 `min.insync.replicas` 的事。
+
+#### 2. min.insync.replicas（最少同步副本数）
+
+- **含义**：Broker 侧配置，也可以在 Topic 级覆盖。**ISR 的数量必须不少于这个值，`acks=all` 的写入才被接受**。
+- 它拿的是 ISR 的**实际数量**来比较，例如设为 2：
+
+| 当前 ISR 数量 | 是否满足 ≥ 2 | 结果 |
+|------|------|------|
+| 3 | 满足 | 写入正常 |
+| 2（关掉 1 个 Broker） | 满足 | 写入正常 |
+| 1（再关 1 个 Broker） | **不满足** | `acks=all` 的写入**直接失败**，抛 `NotEnoughReplicasException` |
+
+这是**用可用性换一致性**的设计：宁可写入失败，也不接受「只写了一份就告诉客户端成功」。
+
+#### 3. acks（Producer 侧确认级别）
+
+- **含义**：Producer 发送一条消息后，等多少个副本确认才认为发送成功。
+
+| 值 | 行为 | 风险 |
+|------|------|------|
+| `acks=0` | 发出去就不管，不等任何确认 | 网络问题、Broker 挂了都可能丢，吞吐最高 |
+| `acks=1` | Leader 写入本地日志就返回成功 | Leader 在 Follower 同步前挂掉，消息可能丢 |
+| `acks=all`（等价 `-1`） | Leader 等 **ISR 中所有副本**都确认才返回成功 | 延迟最高，但配合 `min.insync.replicas` 可保证已确认消息不丢 |
+
+> 注意 `acks=all` 的 `all` 指的是 **ISR 里的所有副本**，不是「所有 Replica」。被踢出 ISR 的落后副本不参与确认。
+
+---
+
+### 七、三个配置组合起来是什么意思
+
+`replication.factor=3` + `min.insync.replicas=2` + `acks=all` 是生产环境常见组合，语义是：
+
+> 每个分区有 3 份副本；Producer 写入时，Leader 要等 ISR 中所有副本确认才算成功；如果 ISR 缩小到少于 2 个，写入直接失败。
+
+| 能保证什么 | 不能保证什么 |
+|------|------|
+| 容忍 1 个 Broker 挂掉，服务不中断，已确认的消息不丢 | 2 个 Broker 同时挂掉时仍能写入（此时 ISR 只剩 1，写入会**失败**，但不会静默丢数据） |
+| 挂掉 2 个时不会出现「客户端以为写成功、实际只剩一份」 | 不覆盖与外部系统联动的 Exactly-Once，那是事务和业务幂等要解决的事 |
+
+---
+
+### 八、用故障演练把层次串起来
+
+沿用第二节的 `orders` 例子（3 个 Broker，`min.insync.replicas=2`）：
+
+**关掉 Broker 1：**
+
+- Partition 0 的 Leader 挂了 → Controller 从它的 ISR（原为 1、2、3，剩 2、3）里选一个，比如 Broker 2 成为新 Leader。
+- Partition 1 的 Leader 是 Broker 2，不受影响，只是 Broker 1 这个 Follower 被踢出 ISR。
+- 两个分区的 ISR 都缩到 2，仍满足 `min.insync.replicas=2`，`acks=all` **写入正常**。
+
+**再关掉 Broker 2：**
+
+- 两个分区的 Leader 都在 Broker 2 上，Controller 从 ISR 里选 Broker 3 作为新 Leader，但 ISR 缩到 1。
+- ISR 数量 1 < 2，`acks=all` **写入开始失败**。服务对写入方不可用，**但数据没有丢**。
+
+> 补充：这是副本层面的示意，忽略了控制器自身的仲裁。如果 3 个 Broker 同时兼任 Controller（KRaft 的 combined 模式），挂掉 2 个时控制器的多数派丢失，也就无法再选主。生产环境通常把 Controller 节点单独部署。
+
+---
+
+### 九、一句话总结
+
+> **Partition 是切分（决定并行度），Replica 是拷贝（决定容错）；每个 Partition 的多份 Replica 里，1 个 Leader 负责读写，其余 Follower 负责同步并随时待命。** Leader 挂了，由 Controller 从 **ISR** 里选新 Leader。`replication.factor` 管存几份，`min.insync.replicas` 管最少几份同步才允许写入，`acks=all` 管 Producer 等 ISR 全部确认；三者合起来，用「可用性」换来了「已确认的消息不丢」。
+
+---
+
+<a id="4-用-docker-在本地跑通-kafka-第一条消息从部署创建-topic-到生产消费重放"></a>
+
+## 4. 用 Docker 在本地跑通 Kafka 第一条消息：从部署、创建 Topic 到生产、消费、重放
+
+### 问题
+
+1. 如何用 Docker 和命令行，部署一个单节点 Kafka，并亲眼看到一条消息被写入、被消费、被重放？
+2. `compose.yaml` 应该建在哪里？是要「专门建一个 Docker」吗？
+3. `kafka-topics.sh --create` / `--describe` 的每个部分是什么意思？输出里的 Leader、Replicas、Isr 等字段分别对应什么概念？
+
+### 解答
+
+**核心结论**：
+
+- 不需要为 Kafka 再装一个 Docker。做法是：**专门建一个目录放 `compose.yaml`，再用 Docker 起一个 Kafka 容器**。Docker 引擎是系统里已经装好的，`compose.yaml` 只是描述这个容器的「菜谱」。
+- 用官方 `apache/kafka` 镜像，KRaft 模式（不需要 ZooKeeper），单节点，只暴露一个客户端端口 9092；单节点仅用于开发和学习，不演示生产级容错。
+- 目标不是「学会 API」，而是让你亲眼看到：**消息从一端流入、从另一端流出，并且可以重放**。命令行跑通之后，再用 Go 或 Python 写代码，会清楚每一行代码在做什么。
+- 本篇会用到《消息队列相关 #2》（Topic、Partition、Offset、Consumer Group）和《#3》（Leader、Replicas、ISR）里的概念。
+
+---
+
+### 一、前置检查与镜像加速
+
+确认 Docker 和 Compose 可用：
+
+```bash
+docker version
+docker compose version
+```
+
+**（可选）镜像加速**：拉取 `apache/kafka` 镜像如果很慢，在**腾讯云 VPC 内网**的服务器上，可以使用腾讯云官方内网加速地址 `https://mirror.ccs.tencentyun.com`（仅腾讯云内网可达，不需要额外授权）。加速器的原理与作用范围，见《服务器应用部署 #20：Docker Hub 是什么》。
+
+在 `/etc/docker/daemon.json` 里加入：
+
+```json
+{
+  "registry-mirrors": [
+    "https://mirror.ccs.tencentyun.com"
+  ]
+}
+```
+
+然后让配置生效：
+
+```bash
+sudo systemctl reload docker      # registry-mirrors 支持热加载，不会杀掉容器
+```
+
+> ⚠️ **不要直接用 `sudo tee /etc/docker/daemon.json` 整体覆盖**：如果文件里已有别的配置（如 `ip`、`log-opts` 等），会被冲掉。应先 `cat` 看现有内容，再合并这一项。改完用 `sudo dockerd --validate --config-file=/etc/docker/daemon.json` 校验语法，JSON 里不能写注释。
+
+---
+
+### 二、compose.yaml 建在哪里：Docker、容器、Compose 项目的关系
+
+`compose.yaml` 放在**宿主机上任意一个普通目录里**，不是容器里的，也不是 Kafka 镜像里的。
+
+| 名词 | 是什么 | 在这里的对应 |
+|------|------|------|
+| **Docker 引擎** | 系统里装好的守护进程 | 已经装好的那个，不用动 |
+| **容器** | 引擎跑起来的一个隔离实例 | `docker compose up` 会创建一个叫 `local-kafka` 的容器 |
+| **Compose 项目** | 一个目录 + 一份 `compose.yaml` 定义的一组服务 | `~/kafka-demo/` 这个目录 |
+
+为什么要「专门」建一个目录：
+
+1. `docker compose` 默认在**当前目录**找 `compose.yaml`，不进目录会找不到文件而报错。
+2. 目录是 Compose 的**项目边界**：默认用目录名作为项目名，容器、网络都按项目管理。以后 `down` 清理、改配置、加别的服务（比如再加一个 MySQL），都在这个目录里操作，互不干扰。目录名建议小写、不带空格。
+
+```bash
+mkdir -p ~/kafka-demo && cd ~/kafka-demo
+nano compose.yaml          # 或 vim compose.yaml / code .
+```
+
+最终目录结构：
+
+```
+~/kafka-demo/
+└── compose.yaml
+```
+
+---
+
+### 三、compose.yaml 内容与关键点
+
+```yaml
+services:
+  kafka:
+    image: apache/kafka:4.3.1
+    container_name: local-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+```
+
+| 配置项 | 含义 |
+|------|------|
+| `KAFKA_NODE_ID: 1` | 这个节点（Broker）的 ID，后面 `--describe` 里的 `Leader: 1` 就来自它 |
+| `KAFKA_PROCESS_ROLES: broker,controller` | 同一个进程同时承担 Broker 和 Controller 两个角色（单节点简化） |
+| `KAFKA_ADVERTISED_LISTENERS` | 告诉客户端「请连 `localhost:9092`」 |
+| `KAFKA_*_REPLICATION_FACTOR / MIN_ISR: 1` | 单节点没有副本可复制，内部 Topic 的复制因子都设为 1 |
+| `KAFKA_NUM_PARTITIONS: 1` | 创建 Topic 时不指定分区数，默认就是 1 个分区 |
+
+> ⚠️ **云服务器上的安全提醒**：`"9092:9092"` 等价于 `0.0.0.0:9092`，会把 Kafka 发布到公网网卡，且这套配置**没有任何认证**。而 Docker 发布的端口会绕过 ufw / firewalld（见《服务器应用部署 #19》），只能靠安全组兜底。在云服务器上做实验，建议改成 `"127.0.0.1:9092:9092"`，并且**不要在安全组里放行 9092**。下文所有命令都是 `docker exec` 进容器执行，不受这个改动影响。
+
+---
+
+### 四、启动 Kafka
+
+在 `compose.yaml` 所在目录执行（**必须在这个目录**）：
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+看到 `local-kafka` 状态为 `running` 即可。如果启动后立刻退出，用下面的命令看日志：
+
+```bash
+docker compose logs kafka
+```
+
+最常见的原因是**环境变量缺项**：KRaft 模式下，只要设置了任何 `KAFKA_*` 变量，镜像就不再使用默认配置，需要把启动节点所需的全部属性补齐。
+
+---
+
+### 五、创建第一个 Topic（命令拆解）
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-topics.sh \
+  --create \
+  --topic quickstart-events \
+  --bootstrap-server localhost:9092
+```
+
+从左到右：
+
+| 片段 | 含义 |
+|------|------|
+| `docker exec` | 在一个**正在运行的容器内部**执行命令，而不是在宿主机上执行 |
+| `-it` | `-i` 保持标准输入打开，`-t` 分配伪终端，合起来让你能像在容器里一样交互 |
+| `local-kafka` | 目标容器名，即 `compose.yaml` 里 `container_name` 指定的那个 |
+| `/opt/kafka/bin/kafka-topics.sh` | 容器内部 Kafka 自带的 Topic 管理脚本，**注意是容器里的路径，不是宿主机的** |
+| `--create` | 动作：创建一个 Topic |
+| `--topic quickstart-events` | 要创建的 Topic 名字 |
+| `--bootstrap-server localhost:9092` | 连哪个 Kafka 集群。这里的 `localhost` 是**容器内部视角**，连的是容器自己监听的 9092 |
+
+> 容易踩的点：在宿主机上直接敲 `kafka-topics.sh` 会报「找不到命令」，因为脚本在容器里。`docker exec` 的作用就是「借容器的手」去跑它。
+
+---
+
+### 六、查看 Topic 元数据：`--describe` 输出逐字段解释
+
+把 `--create` 换成 `--describe`，意思是「不创建，只查看这个 Topic 的元数据」：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-topics.sh \
+  --describe \
+  --topic quickstart-events \
+  --bootstrap-server localhost:9092
+```
+
+实际输出：
+
+```
+Topic: quickstart-events  TopicId: JPBYxTXOReWkcXHrrZodeg  PartitionCount: 1  ReplicationFactor: 1  Configs: min.insync.replicas=1
+Topic: quickstart-events  Partition: 0  Leader: 1  Replicas: 1  Isr: 1  Elr:  LastKnownElr:
+```
+
+**第一行是 Topic 级别的元数据，第二行是每个 Partition 的元数据**（这个 Topic 只有 1 个分区，所以只有一行）。
+
+**第一行：Topic 级别**
+
+| 字段 | 值 | 含义 |
+|------|------|------|
+| `Topic` | `quickstart-events` | Topic 名字 |
+| `TopicId` | `JPBYxTXO...` | Kafka 生成的全局唯一 ID。名字可以删了重建，但 TopicId 每次重建都会变，内部很多机制用它来标识 Topic |
+| `PartitionCount` | `1` | 有几个 Partition。创建时没指定，用了默认值 1（`KAFKA_NUM_PARTITIONS: 1`） |
+| `ReplicationFactor` | `1` | 每个 Partition 有几个副本。单节点只能设 1 |
+| `Configs` | `min.insync.replicas=1` | Topic 级别的配置，含义见《#3》第六节 |
+
+**第二行：Partition 级别（Partition 0）**
+
+| 字段 | 值 | 含义 |
+|------|------|------|
+| `Partition` | `0` | 分区编号，从 0 开始 |
+| `Leader` | `1` | 当前负责这个分区读写的 Broker ID。来自 `KAFKA_NODE_ID: 1`；改成 0 并重建容器，这里就会变成 `Leader: 0` |
+| `Replicas` | `1` | 这个分区**全部副本**所在的 Broker 列表。只有 1 个副本，就在 Broker 1 上 |
+| `Isr` | `1` | 当前与 Leader 保持同步的副本集合。单副本时就是它自己 |
+| `Elr` / `LastKnownElr` | 空 | Kafka 4.x 新增的字段（Eligible Leader Replicas），用于改进极端故障下的选主。入门阶段先忽略，为空是正常的 |
+
+用一张图把输出和概念对起来：
+
+```
+Topic: quickstart-events
+  PartitionCount: 1
+  ReplicationFactor: 1
+  Configs: min.insync.replicas=1
+        │
+        └── Partition 0
+              Leader:    Broker 1     ← 读写都找它
+              Replicas:  [Broker 1]   ← 全部副本
+              Isr:       [Broker 1]   ← 与 Leader 同步的副本（单节点只有自己）
+              Elr:       空           ← 新版本字段，先忽略
+```
+
+因为 `ReplicationFactor=1`，没有 Follower，所以**没有容错能力**，这和学习环境的定位一致。想观察 `Replicas: 1,2,3`、关掉一个 Broker 后 ISR 怎么缩、Leader 怎么换，需要至少 3 个 Broker 的集群，单节点做不到。
+
+---
+
+### 七、发送消息
+
+打开一个**新的终端窗口**（终端 1），启动控制台生产者：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-producer.sh \
+  --topic quickstart-events \
+  --bootstrap-server localhost:9092
+```
+
+出现 `>` 提示后，逐行输入：
+
+```
+This is my first event
+This is my second event
+```
+
+每输入一行并按回车，就有一条消息被写入 Topic。输入完后可以按 `Ctrl-C` 退出生产者。
+
+---
+
+### 八、消费消息：从「最新位置」开始 vs 重放
+
+#### 1. 第一次消费：不加 `--from-beginning`
+
+再开一个终端窗口（终端 2），启动控制台消费者：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --topic quickstart-events \
+  --bootstrap-server localhost:9092
+```
+
+**这个窗口不会显示刚才那两条消息。** 因为消费者默认是「从当前最新位置开始读」，而那两条消息在消费者启动之前就写入了。这本身就是一个重要直觉：**Offset 的位置决定了你从哪里开始读**。
+
+#### 2. 重放：加上 `--from-beginning`
+
+`Ctrl-C` 关掉上一步的消费者，用同样的命令加上 `--from-beginning`：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --topic quickstart-events \
+  --from-beginning \
+  --bootstrap-server localhost:9092
+```
+
+这次会看到：
+
+```
+This is my first event
+This is my second event
+```
+
+这就是 Kafka 和「消费即删」型队列最直观的区别：**消息还在，你只是把读取位置重置到了最早，重新读了一遍**。对应《#2》里说的「Offset 由消费者控制，可以重置到更早的位置重新处理」。
+
+#### 3. 实时消费
+
+保持上一步的消费者窗口开着，回到生产者窗口（没有就重新启动一个），再输入一行：
+
+```
+This is a live event
+```
+
+切回消费者窗口，这条消息会**立刻出现**。至此你已经体验了两种消费模式：
+
+| 方式 | 效果 |
+|------|------|
+| 加 `--from-beginning` | 历史重放 |
+| 不加参数 | 实时追新 |
+
+---
+
+### 九、验证 Consumer Group 的组内互斥（可选但推荐）
+
+控制台消费者不指定 `--group` 时会自动生成一个组名。这里显式指定同一个组名，启动两个消费者。
+
+**终端 A 和终端 B 都执行同样的命令：**
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --topic quickstart-events \
+  --group demo-group \
+  --bootstrap-server localhost:9092
+```
+
+> ⚠️ **做这个实验之前，先把前面步骤里开过的消费者窗口全部 `Ctrl-C` 关掉。** 前面那些没有写 `--group` 的消费者，各自在一个随机生成的临时 Group 里，仍然会收到每一条消息。如果它们还开着，你会看到「新旧窗口都收到了」，这不是配置错误，而是验证到了「组间各消费一份」，而不是「组内互斥」。详见《消息队列相关 #5》。
+
+等几秒让两个消费者完成加入（组内分区的再均衡），然后在生产者里连续发几条消息。
+
+**现象**：所有消息只会被 A 或 B 中的**一个**收到，而不是两边都收到。原因是这个 Topic 只有 1 个 Partition，而**同一个 Group 内，一个 Partition 只能被一个消费者实例消费**，这就是「组内分区互斥」。
+
+**验证组间各消费一份**：把其中一个消费者的 `--group` 改成另一个名字（如 `demo-group-2`），两边就都能收到每一条消息了。
+
+> 另外，新 Group 第一次消费时还没有已提交的 Offset，默认从最新位置开始读，所以看不到之前写入的历史消息。想读历史，加 `--from-beginning`。
+
+想进一步确认「谁在哪个 Group、各自读到哪」，可以用 `kafka-consumer-groups.sh` 查看，见《消息队列相关 #5》第三节。
+
+---
+
+### 十、数据存哪儿与清理环境
+
+当前配置**没有挂载 volume**，Kafka 的数据写在容器的可写层里，所以：
+
+```bash
+docker compose down
+```
+
+会把容器和网络移除，**数据也一并消失**。对学习来说这通常是想要的，每次都是干净环境。
+
+如果想验证「重启容器后消息还在」，可以在 `compose.yaml` 的 `kafka` 服务下加一段挂载：
+
+```yaml
+    volumes:
+      - ./kafka-data:/var/lib/kafka/data
+```
+
+数据会落到 `~/kafka-demo/kafka-data/` 这个宿主机目录。
+
+> 注意：`apache/kafka` 镜像内以非 root 用户运行，宿主机目录如果权限不对（例如是 root 创建的），容器可能因为没有写权限而启动失败。可以提前把目录授权给容器用户（通常是 uid 1000），或改用具名卷（named volume）。
+
+---
+
+### 十一、一句话总结
+
+> **「建一个目录 + 一份 `compose.yaml` + `docker compose up -d`」就是一个本地 Kafka。** 之后所有操作都用 `docker exec -it local-kafka ...` 借容器里的脚本完成：`kafka-topics.sh` 建 Topic 和看元数据，`kafka-console-producer.sh` 写消息，`kafka-console-consumer.sh` 读消息。不加 `--from-beginning` 是实时追新，加了是历史重放，**同一个 Group 内一个分区只被一个消费者处理，不同 Group 各读一份**。
+
+---
+
+<a id="5-kafka-的-partition-与-consumer-group组内分区归属offset-与削峰配置"></a>
+
+## 5. Kafka 的 Partition 与 Consumer Group：组内分区归属、Offset 与削峰配置
+
+### 问题
+
+动手验证 Consumer Group 时遇到了一连串疑问：
+
+1. 新开一个带 `--group demo-group` 的消费者后，新旧两个窗口**都收到**了消息，为什么？这条命令具体做了什么？
+2. Partition 和 Consumer Group 到底是什么关系、有什么差异？
+3. 同一个 Group 里有多个消费者时，会不会因为消费者 a 先取走了某条消息，消费者 b 就拿不到？
+4. 想用 Kafka 给业务请求（如拉群请求）削峰，是不是「Topic 设 2 个 Partition，每个 Partition 配一个 Group」就行？那么 1 个 Partition + 1 个 Group 不是也够了吗？
+
+### 解答
+
+**核心结论**：
+
+- **Partition 和 Group 是两个正交的维度**：Partition 属于数据侧（数据怎么切分），Group 属于消费侧（消费者怎么分工）。
+- **Group 订阅的是整个 Topic，不是某个 Partition**。「每个 Partition 配一个 Group」这种配置在 Kafka 里不存在。
+- **组内不是「抢消息」，而是「分区归属」**：同一个 Group 内，一个 Partition 同一时刻只归一个消费者独占。不存在「a 先取走导致 b 拿不到」；b 没读到，只是因为这个分区当前不归它。
+- **Offset 记在「Group + Partition」上**，不记在某个消费者实例上。
+- **削峰靠「一个 Group + 多个消费者 + 多个 Partition」**；多开 Group 是广播，会让每条消息被重复处理。
+
+---
+
+### 一、为什么新旧两个窗口都收到了
+
+因为**两个窗口不在同一个 Group 里**。
+
+`kafka-console-consumer.sh` 在**不指定 `--group` 时，会自动生成一个临时的、随机的 Group ID**（形如 `console-consumer-47919`），而且每次启动都不一样。所以实际情况是：
+
+```
+旧窗口：group = console-consumer-随机     ← 独立的 Group（没写 --group）
+新窗口：group = demo-group               ← 另一个独立的 Group
+```
+
+规则是：**不同 Group 之间互不影响，同一条消息每个 Group 各消费一份**（发布/订阅语义）。两个窗口属于两个组，都收到同一条新消息是完全正常的。
+
+> 这次验证到的是「**组间各消费一份**」，而不是「组内互斥」。
+
+#### 顺带：为什么新 Group 看不到之前的历史消息
+
+- 控制台消费者默认 `auto.offset.reset=latest`。
+- `demo-group` 是第一次消费，**还没有已提交的 Offset**，所以从最新位置开始读，只会看到启动之后新发的消息。
+- 这也说明 **Offset 是按 Group 独立维护的**：`demo-group` 有自己的进度，旧窗口的随机 Group 有另一份进度。
+
+---
+
+### 二、这条命令在做什么
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --topic quickstart-events \
+  --group demo-group \
+  --bootstrap-server localhost:9092
+```
+
+`docker exec -it local-kafka` 和 `--bootstrap-server localhost:9092` 的含义见《#4》第五节。其余部分：
+
+| 片段 | 含义 |
+|------|------|
+| `kafka-console-consumer.sh` | Kafka 自带的控制台消费者脚本，启动后**持续拉取消息并打印到终端** |
+| `--topic quickstart-events` | 订阅哪个 Topic |
+| `--group demo-group` | **加入名为 `demo-group` 的消费者组，这是关键参数**。不写则自动生成随机组名 |
+
+整条命令的作用：**以 `demo-group` 这个消费者组的身份订阅 `quickstart-events`，持续把新消息打印出来，并把消费进度（Offset）提交到 `demo-group` 名下。**
+
+---
+
+### 三、如何验证「确实是两个不同的 Group」
+
+**列出所有 Group：**
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-consumer-groups.sh \
+  --list \
+  --bootstrap-server localhost:9092
+```
+
+实际输出：
+
+```
+console-consumer-47919
+demo-group
+```
+
+**查看某个 Group 的消费进度：**
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-consumer-groups.sh \
+  --describe \
+  --group demo-group \
+  --bootstrap-server localhost:9092
+```
+
+实际输出：
+
+```
+GROUP       TOPIC              PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG  CONSUMER-ID                                            HOST        CLIENT-ID
+demo-group  quickstart-events  0          5               5               0    console-consumer-7b9f622a-a69f-4793-b07b-2dd1203cd83b  /127.0.0.1  console-consumer
+```
+
+字段含义：
+
+| 列 | 含义 |
+|------|------|
+| `CURRENT-OFFSET` | 这个 Group 在该分区上**已提交的消费位置**（下一条要读的 Offset） |
+| `LOG-END-OFFSET` | 分区里**最新一条消息之后**的 Offset，即消息总条数（Offset 从 0 开始） |
+| `LAG` | 还差多少条没消费，`LOG-END-OFFSET − CURRENT-OFFSET` |
+| `CONSUMER-ID` / `HOST` | 当前在线的消费者实例；没有在线消费者时显示 `-` |
+
+**结合这次的实验解读：** 生产者共输入了 5 条（`first`、`second`、`live`、`hello`、`world`），所以 `LOG-END-OFFSET=5`（Offset 为 0~4）。`demo-group` 已经读到末尾并提交，所以 `CURRENT-OFFSET=5`、`LAG=0`。
+
+> `demo-group` 有自己独立的 `CURRENT-OFFSET`，与旧窗口那个随机 Group 的进度互不相干，这正是「Offset 按 Group 维护」的直接证据。
+
+---
+
+### 四、Partition 和 Consumer Group 的差异
+
+两者**不在同一个层面**，回答的是不同的问题：
+
+| 对比项 | Partition | Consumer Group |
+|------|------|------|
+| 回答什么问题 | 数据怎么切分（并行度、有序性） | 谁来消费、怎么分工 |
+| 属于哪一侧 | **数据侧**（Topic 的物理分片） | **消费侧**（消费者的逻辑分组） |
+| 数量关系 | 一个 Topic 有 N 个 Partition | 一个 Topic 可以被任意多个 Group 订阅 |
+| 核心规则 | 分区内有序，分区是并行的最小单位 | 组内：一个分区只给一个消费者；组间：互不影响 |
+
+类比：**Partition 是「传送带的分段」，Group 是「取件团队」**。传送带怎么分段是数据侧的事；来几个团队、每个团队几个人，是消费侧的事。
+
+---
+
+### 五、组内多个消费者不是「抢消息」，而是「分区归属」
+
+「消费者 a 先取数，b 就拿不到」这个担忧，背后是「多个消费者从同一个队列里**抢**消息」的模型（RabbitMQ 的竞争消费就是这样）。**Kafka 组内不是这个模型。**
+
+Kafka 的真实机制：**分区预先分配给组内的消费者，每个分区同一时刻只归属一个消费者，该消费者独占消费它。** 不是「谁先抢到谁拿走」，而是「这个分区归你，那个分区归他」。
+
+所以：
+
+- 不存在「a 抢走了 b 的消息」：b 根本没有被分配到这个分区，**不会去读它**。
+- 消息也不是被「拿走」的：消息始终留在分区里，只是 Offset 往前推了。
+
+用三个场景钉死：
+
+**场景 A：Topic 1 个分区，同组 2 个消费者**
+
+```
+Topic: quickstart-events（PartitionCount=1）
+Group: demo-group
+├── Consumer a  ← 分到 Partition 0，负责消费
+└── Consumer b  ← 没分到分区，空闲
+```
+
+发 10 条消息，全部被 a 收到，b 一条都收不到。不是「a 抢走了」，而是「这个分区归 a，b 没有被分配到」。
+
+**场景 B：Topic 2 个分区，同组 2 个消费者**
+
+```
+Topic: multi-partition-events（PartitionCount=2）
+Group: demo-group
+├── Consumer a  ← 分到 Partition 0
+└── Consumer b  ← 分到 Partition 1
+```
+
+Partition 0 的消息只被 a 收到，Partition 1 的只被 b 收到，各读各的分区，互不干扰。
+
+**场景 C：同一个 Topic，两个不同的 Group**
+
+```
+Topic: quickstart-events（PartitionCount=1）
+Group A: demo-group              → 读 Partition 0，读一份全量
+Group B: console-consumer-随机   → 也读 Partition 0，读另一份全量
+```
+
+两个 Group 各自独立消费同一个分区，都收到全量消息，这就是你这次看到「两个窗口都收到」的原因。
+
+---
+
+### 六、Offset 是 Group 级的，不是消费者实例级的
+
+消费进度（Offset）记录在 **`<Group, Partition>`** 这个组合上（实际存放在 Kafka 内部的 `__consumer_offsets` Topic 里），不是记在某个消费者实例上。这意味着：
+
+- 同一个 Group 内，如果 a 和 b 先后负责同一个分区，它们**共享同一份 Offset 进度**。
+- a 消费了 Partition 0 的 Offset 0~4 并提交了 5，然后 a 挂了；rebalance 后 Partition 0 分给 b，**b 从 Offset 5 继续读，不会重读 0~4**。
+- 如果 a 消费了但**没来得及提交 Offset** 就挂了，b 接手后会从上次提交的位置重新读，**可能重复消费**，这就是「至少一次」语义的来源。
+
+所以对「a 先取 b 就拿不到」的正确表述是：
+
+> 组内消费者之间是**分区归属的切换关系**，不是**消息抢夺关系**。切换时靠 Group 级的 Offset 衔接，可能出现重复，但不会出现「a 消费过的消息 b 永远拿不到」。
+
+把可能的疑问对号入座：
+
+| 你的疑问 | 对应的事实 |
+|------|------|
+| a 先取数，b 会不会拿不到 a 拿走的？ | 组内不是抢消息，是分区分配。b 要么没分到这个分区（不读），要么分到了（a 不读） |
+| 消息被消费后会删除吗？ | 不会。消息按保留策略留在分区里，只是 Offset 往前推了 |
+| b 想读 a 读过的怎么办？ | 同组内不行（Offset 共享、分区归属互斥）；**换一个 Group** 就行，新 Group 有自己独立的 Offset，可以从头读 |
+| a 挂了 b 能接手吗？ | 能。rebalance 后分区转给 b，b 从 Group 的 Offset 继续，可能重复，但不会丢（前提是 a 提交过 Offset） |
+
+---
+
+### 七、削峰怎么配：Partition 与 Group 的正确用法
+
+先纠正一个模型：「两个 Partition，每个 Partition 下各设置一个 Group」这种配置**不存在**。
+
+- **Group 订阅的是整个 Topic，不是某个 Partition。** 一个 Group 会消费这个 Topic 的**所有** Partition。
+- 只有**同一个 Group 内**，Partition 才会被分配给不同的消费者实例。
+- 如果想让两个消费者各读一个分区，它们必须在**同一个 Group** 里，而不是各开一个 Group。
+
+实际会发生的是：
+
+```
+Topic 有 2 个 Partition
+Group A 订阅 Topic → A 拿到两个分区的全量消息
+Group B 订阅 Topic → B 也拿到两个分区的全量消息
+（不是「A 拿 Partition 0，B 拿 Partition 1」）
+```
+
+**这意味着：开两个 Group 做同样的事，不是削峰，而是重复处理。** 每条请求会被 Group A 处理一次，又被 Group B 处理一次；如果逻辑是「加群」「发通知」，就会重复加群、重复通知。除非业务本来就要两套独立消费（比如一套写库、一套做审计），否则不要靠多开 Group 来提升处理能力。
+
+**削峰的本质**：生产快、消费慢时，消息在 Topic 里积压；要提高消费吞吐，靠的是**同一个 Group 内多个消费者并行处理不同的 Partition**。
+
+假设每条请求处理耗时 100ms：
+
+| 配置 | 结果 |
+|------|------|
+| 1 Partition + 1 Group + 1 消费者 | 单消费者顺序处理，吞吐上限低，容易积压 |
+| **2 Partition + 1 Group + 2 消费者** | 两个消费者各分一个分区并行处理，每条只处理一次，**这才是削峰** |
+| 2 Partition + 2 Group + 各 1 消费者 | 每个 Group 都消费全量，每条被处理两次，**不是削峰，是重复消费** |
+| 1 Partition + 1 Group + 10 消费者 | 只有 1 个消费者分到分区，**其余 9 个空闲**，没有任何提速 |
+
+所以：**Partition 数决定了同一个 Group 内最多有多少个消费者能并行干活**。2 个 Partition 的意义，就是让同组内 2 个消费者能同时处理。
+
+「1 个 Partition + 1 个 Group + 1 个消费者」够不够，取决于目标：
+
+- 只有一套消费逻辑、单个消费者处理得过来：够，不必设多个 Partition。
+- 要削峰，说明单消费者扛不住：需要同组多消费者并行，前提是 **Partition 数足够**。
+
+两点设计注意：
+
+- **Partition 数通常只能增、不能减。**
+- **增加 Partition 会改变按 Key 的路由**（Key 的哈希对分区数取模），可能破坏「同一个 Key 的消息按顺序处理」的语义。所以设计时会预留一些分区数，但也不是越多越好。
+
+---
+
+### 八、正确的实验做法
+
+#### 1. 组内互斥（1 个 Partition）
+
+两个消费者必须用**同一个** `--group`。旧窗口已经在随机 Group 里，**不能中途改 Group**，要先关掉。
+
+1. 关掉所有旧的消费者窗口（`Ctrl-C`）。
+2. 开两个终端，都执行：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --topic quickstart-events \
+  --group demo-group \
+  --bootstrap-server localhost:9092
+```
+
+3. 在生产者里连续发几条消息。
+
+**现象**：消息只被其中一个窗口收到，另一个空闲（rebalance 期间可能短暂切换，但同一时刻只有一个在消费这个分区）。再用 `--describe --group demo-group` 看，会看到两个 `CONSUMER-ID`，但只有其中一个绑定了 Partition 0。
+
+#### 2. 观察两个消费者各分一个分区（2 个 Partition）
+
+先新建一个 2 分区的 Topic：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-topics.sh \
+  --create \
+  --topic multi-partition-events \
+  --partitions 2 \
+  --bootstrap-server localhost:9092
+```
+
+然后两个同 Group 的消费者订阅它：
+
+```bash
+docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
+  --topic multi-partition-events \
+  --group demo-group-2p \
+  --bootstrap-server localhost:9092
+```
+
+用 `--describe --group demo-group-2p` 可以看到**两行**（Partition 0 和 1），各自绑定不同的 `CONSUMER-ID`。
+
+> 关于消息怎么落到两个分区（分发策略的完整说明见《消息队列相关 #2》Partition 一节）：带 Key 的消息按 Key 哈希决定分区；没有 Key 时由生产者客户端的分区策略分散，手敲几条消息时可能一段时间都落在同一个分区，这是正常现象。想要确定的分布，可以让控制台生产者带 Key 发送：`--property parse.key=true --property key.separator=:`，然后输入 `k1:消息内容`。同一个 Key 一定进同一个分区。
+
+---
+
+### 九、一张表收束
+
+| 场景 | 两个消费者的 Group | Topic 分区数 | 结果 |
+|------|------|------|------|
+| 这次的实验 | 一个随机 Group，一个 `demo-group` | 1 | **两个都收到**（组间各消费一份） |
+| 组内互斥实验 | 两个都用 `demo-group` | 1 | 只有一个收到，另一个空闲（组内分区互斥） |
+| 多分区组内实验 | 两个都用 `demo-group-2p` | 2 | 各分到 1 个分区，各自收到自己分区的消息 |
+
+---
+
+### 十、一句话总结
+
+> **Partition 决定「数据切成几份、每份有序」，Group 决定「这群消费者怎么分工」。** 组内分工的规则是「分区归属互斥」，不是「消息抢夺」；Offset 记在 Group 和 Partition 上，所以换 Group 可以从头读，同组换消费者则接着读。削峰要用「**一个 Group + 多个消费者 + 多个 Partition**」，Partition 数是同组并行度的上限；多开 Group 是广播，会让每条消息被重复处理。
 
 ---
 
