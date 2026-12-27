@@ -56,23 +56,24 @@
 - [16. nginx 接管公网入口，Jenkins 本体完全不直接暴露的实践方案](#16-nginx-接管公网入口jenkins-本体完全不直接暴露的实践方案)
 - [17. 个人单服务器项目是否需要 Docker：杀鸡焉用牛刀的权衡](#17-个人单服务器项目是否需要-docker杀鸡焉用牛刀的权衡)
 - [18. 配置 Docker YUM 源的意义与国内镜像源替换](#18-配置-docker-yum-源的意义与国内镜像源替换)
-- [19. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库](#19-docker-hub-是什么为什么自建应用也离不开公共镜像仓库)
-- [20. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）](#20-docker-在真实场景中的使用流程构建-推送-部署)
-- [21. Dockerfile 是什么：从「装修清单」理解镜像构建](#21-dockerfile-是什么从装修清单理解镜像构建)
-- [22. Dockerfile 指令速查与六组格式陷阱](#22-dockerfile-指令速查与六组格式陷阱)
-- [23. WORKDIR 与容器内路径：`/app`、`/out/hello` 到底落在哪](#23-workdir-与容器内路径appouthello-到底落在哪)
-- [24. 层与构建缓存：为什么要把 go.mod 单独先拷](#24-层与构建缓存为什么要把-gomod-单独先拷)
-- [25. `docker build -t hello .` 逐字拆解：构建上下文与 .dockerignore](#25-docker-build-t-hello-逐字拆解构建上下文与-dockerignore)
-- [26. 多阶段构建：从 800MB 瘦到 10MB](#26-多阶段构建从-800mb-瘦到-10mb)
-- [27. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数](#27-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数)
-- [28. Kubernetes 入门：它因何出现、解决了什么问题](#28-kubernetes-入门它因何出现解决了什么问题)
-- [29. Kubernetes 集群搭建选型与本地实验环境（kind / minikube）](#29-kubernetes-集群搭建选型与本地实验环境kind-minikube)
-- [30. 用 kubeadm 部署集群（上）：节点准备与组件安装](#30-用-kubeadm-部署集群上节点准备与组件安装)
-- [31. 用 kubeadm 部署集群（下）：init、kubeconfig、CNI 与 join](#31-用-kubeadm-部署集群下initkubeconfigcni-与-join)
-- [32. kubectl 访问与集群配置：kubeconfig、Context、Namespace 与 RBAC](#32-kubectl-访问与集群配置kubeconfigcontextnamespace-与-rbac)
-- [33. Kubernetes 部署应用实操：Deployment、Service、Ingress、配置与存储](#33-kubernetes-部署应用实操deploymentserviceingress配置与存储)
-- [34. Kubernetes 日常运维与故障排查](#34-kubernetes-日常运维与故障排查)
-- [35. Helm 入门：Kubernetes 的包管理器](#35-helm-入门kubernetes-的包管理器)
+- [19. Docker 发布端口为什么会绕过 ufw / firewalld：安全组、系统防火墙与 DOCKER-USER](#19-docker-发布端口为什么会绕过-ufwfirewalld安全组系统防火墙与-docker-user)
+- [20. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库](#20-docker-hub-是什么为什么自建应用也离不开公共镜像仓库)
+- [21. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）](#21-docker-在真实场景中的使用流程构建-推送-部署)
+- [22. Dockerfile 是什么：从「装修清单」理解镜像构建](#22-dockerfile-是什么从装修清单理解镜像构建)
+- [23. Dockerfile 指令速查与六组格式陷阱](#23-dockerfile-指令速查与六组格式陷阱)
+- [24. WORKDIR 与容器内路径：`/app`、`/out/hello` 到底落在哪](#24-workdir-与容器内路径appouthello-到底落在哪)
+- [25. 层与构建缓存：为什么要把 go.mod 单独先拷](#25-层与构建缓存为什么要把-gomod-单独先拷)
+- [26. `docker build -t hello .` 逐字拆解：构建上下文与 .dockerignore](#26-docker-build-t-hello-逐字拆解构建上下文与-dockerignore)
+- [27. 多阶段构建：从 800MB 瘦到 10MB](#27-多阶段构建从-800mb-瘦到-10mb)
+- [28. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数](#28-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数)
+- [29. Kubernetes 入门：它因何出现、解决了什么问题](#29-kubernetes-入门它因何出现解决了什么问题)
+- [30. Kubernetes 集群搭建选型与本地实验环境（kind / minikube）](#30-kubernetes-集群搭建选型与本地实验环境kind-minikube)
+- [31. 用 kubeadm 部署集群（上）：节点准备与组件安装](#31-用-kubeadm-部署集群上节点准备与组件安装)
+- [32. 用 kubeadm 部署集群（下）：init、kubeconfig、CNI 与 join](#32-用-kubeadm-部署集群下initkubeconfigcni-与-join)
+- [33. kubectl 访问与集群配置：kubeconfig、Context、Namespace 与 RBAC](#33-kubectl-访问与集群配置kubeconfigcontextnamespace-与-rbac)
+- [34. Kubernetes 部署应用实操：Deployment、Service、Ingress、配置与存储](#34-kubernetes-部署应用实操deploymentserviceingress配置与存储)
+- [35. Kubernetes 日常运维与故障排查](#35-kubernetes-日常运维与故障排查)
+- [36. Helm 入门：Kubernetes 的包管理器](#36-helm-入门kubernetes-的包管理器)
 
 ### 服务器运维相关
 
@@ -8411,9 +8412,310 @@ sudo docker run --rm hello-world
 
 ---
 
-<a id="19-docker-hub-是什么为什么自建应用也离不开公共镜像仓库"></a>
+<a id="19-docker-发布端口为什么会绕过-ufwfirewalld安全组系统防火墙与-docker-user"></a>
 
-## 19. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库
+## 19. Docker 发布端口为什么会绕过 ufw / firewalld：安全组、系统防火墙与 DOCKER-USER
+
+### 问题
+
+安装 Docker 时，需要注意 Docker 发布的容器端口会绕过 ufw / firewalld 规则，且 Docker 只兼容 iptables-nft 和 iptables-legacy。要读懂这句话，需要先搞清两件事：
+
+1. 云服务器上的「防火墙」到底有几层？腾讯云的安全组、系统里的 ufw / firewalld 分别是什么，是什么关系？
+2. `docker run -p 宿主机端口:容器端口` 不就是把两个端口关联起来吗，为什么发布出去的端口会对公网开放？又为什么 ufw / firewalld 管不住它？
+
+### 解答
+
+**核心结论**：
+
+- 云服务器上有**两层**防火墙：云平台的**安全组**（在机器外部，由云厂商实现）和**系统内防火墙**（Linux 内核的 netfilter；ufw / firewalld 只是管理它的前端工具，自己并不拦包）。
+- `-p 8080:80` 默认等价于 `-p 0.0.0.0:8080:80`，是把端口**发布到所有网卡（包括公网网卡）**，而不是「只给本机进程开个口子」。
+- Docker 发布端口时，会自己往内核写 **DNAT + FORWARD 放行规则**，包走的是 FORWARD 链；而 ufw / firewalld 的普通规则挂在 INPUT 链，根本没机会检查这个包，这就是所谓的「绕过」。
+- 在腾讯云上，**安全组才是最可靠的那道闸**；敏感服务要么绑定 `127.0.0.1`，要么不发布端口，要么用 `DOCKER-USER` 链限制，不要指望 `ufw deny` 去挡 Docker 发布的端口。
+
+---
+
+### 一、云服务器上的防火墙有两层
+
+防火墙 = **按预先定义的规则，决定哪些网络包可以进、可以出、可以转发**。判断依据通常是来源/目的 IP、协议（TCP/UDP/ICMP）、端口、方向（入站/出站）。
+
+> 防火墙的通俗比喻、基本作用和 firewalld / ufw 的常用命令，见《服务器运维相关 #8：服务器防火墙详解》，本篇不再重复，重点讲「分层」与「Docker 的特殊性」。
+
+一台腾讯云服务器上，实际有两层：
+
+```
+互联网
+  │
+  ▼
+┌──────────────────────────────┐
+│ 第 1 层：腾讯云安全组          │  云平台虚拟网络层，在控制台配置
+│ （机器外部，云厂商提供）       │  包到不了你的服务器就被丢了
+└──────────────────────────────┘
+  │
+  ▼
+┌──────────────────────────────┐
+│ 第 2 层：系统内防火墙          │  Linux 内核 netfilter
+│ （ufw / firewalld / iptables）│  SSH 登录后自己配置
+└──────────────────────────────┘
+  │
+  ▼
+ 你的应用进程 / Docker 容器
+```
+
+| 对比项 | 安全组（第 1 层） | 系统内防火墙（第 2 层） |
+|------|------|------|
+| 谁实现 | 云厂商，在虚拟网络层 | 服务器自己的 Linux 内核 |
+| 在哪配置 | 云控制台 / API | SSH 登录服务器后用命令 |
+| 服务器里能看到吗 | 看不到，也不占服务器资源 | 能看到规则（`iptables -L` 等） |
+| 默认状态 | 一定存在，创建实例时必须绑定 | 很多云镜像默认**没有启用**，需自行确认 |
+| 对 Docker 发布的端口 | **有效** | 普通规则**无效**（本篇重点） |
+
+> 补充：腾讯云**轻量应用服务器**控制台里的「防火墙」，作用等同于 CVM 的安全组，属于第 1 层，别和系统内的 ufw / firewalld 混淆。
+
+---
+
+### 二、ufw、firewalld、iptables、nftables、netfilter 的关系
+
+一个常见误解是「系统里有个进程专门在做 IP 出入口管制，那个进程就是 ufw / firewalld」。**更准确的理解是：真正拦包的是内核，ufw / firewalld 只是替你写规则的工具。**
+
+```
+你敲的命令：    ufw allow 80          firewall-cmd --add-service=http
+                   │                          │
+管理工具层：       ufw                    firewalld（有常驻守护进程）
+                   │                          │
+                   └──────────┬───────────────┘
+                              ▼
+规则命令层：     iptables / nft（把规则写进内核）
+                              │
+                              ▼
+内核层：         netfilter（真正对每个包做匹配、放行、丢弃）
+```
+
+| 名称 | 角色 | 说明 |
+|------|------|------|
+| **netfilter** | 内核里的包过滤框架 | 真正干活的是它，内核态，没有「防火墙进程」一说 |
+| **iptables** | 操作 netfilter 的老命令 | 规则按「表（table）+ 链（chain）」组织 |
+| **nftables / nft** | 新一代命令与规则体系 | 设计上取代 iptables，原生命令是 `nft` |
+| **ufw** | Ubuntu / Debian 常用前端 | 把 `ufw allow 80` 翻译成 iptables 规则，无常驻守护进程，只负责开机加载规则 |
+| **firewalld** | CentOS / RHEL 常用前端 | 有常驻守护进程，引入「区域（zone）」概念，可动态生效 |
+
+所以「关掉防火墙」实际上是「让前端工具停止管理并清掉它写入内核的那批规则」，内核的包过滤能力始终存在。
+
+---
+
+### 三、`docker run -p` 到底做了什么
+
+先分清三个「端口」概念：
+
+| 概念 | 举例 | 说明 |
+|------|------|------|
+| **容器内端口** | `80` | 容器自己的网络命名空间里，进程监听的端口 |
+| **宿主机端口** | `8080` | 服务器上对外监听的端口 |
+| **公网可达性** | 取决于绑定地址 + 安全组 + 防火墙 | 端口能不能被互联网访问到 |
+
+`-p 宿主机端口:容器端口` 做的事，是**把宿主机端口发布出去**，让外部请求能转进容器。**「发布」就是字面意思，默认是对外的。**
+
+| 写法 | 监听地址 | 谁能访问 |
+|------|------|------|
+| `-p 8080:80` | `0.0.0.0:8080` | 本机 + 内网 + 公网（只要安全组等不拦） |
+| `-p 127.0.0.1:8080:80` | `127.0.0.1:8080` | **只有本机**（如本机的 nginx 反代） |
+| 不写 `-p` | 不发布 | 只有同一 Docker 网络里的其他容器能访问 |
+
+> 与 Dockerfile 里的 `EXPOSE 8080` 区分：`EXPOSE` 只是镜像元数据里的一句说明，不监听、不发布、不产生任何网络效果；真正「开口子」的是 `-p`。
+
+所以「`-p` 只是给系统内进程开口子，不会对外」这个理解**不成立**：它默认就是对外开放的。
+
+---
+
+### 四、为什么会「绕过」ufw / firewalld
+
+关键在于**包在内核里经过哪条链**。iptables 里有两条常用的 filter 链：
+
+- **INPUT 链**：处理「目的地是本机」的包。ufw / firewalld 的规则主要挂在这里。
+- **FORWARD 链**：处理「需要转发给别处」的包（例如转给 Docker 网桥后面的容器）。
+
+不使用 Docker 时，一个访问 8080 的外部请求：
+
+```
+外部请求 → :8080
+   │
+   ▼
+ 路由判断：目的地是本机 → INPUT 链 → ufw 规则生效 → 放行 / 拒绝
+```
+
+使用 `docker run -p 8080:80` 之后：
+
+```
+外部请求 → 宿主机:8080
+   │
+   ▼
+ PREROUTING（nat 表，DOCKER 链）：做 DNAT，目的地改写成容器 IP，如 172.17.0.2:80
+   │
+   ▼
+ 路由判断：目的地已经是容器网段，不是本机 → 走 FORWARD 链（不再经过 INPUT）
+   │
+   ▼
+ FORWARD 链：Docker 的规则插在最前面（DOCKER-USER → DOCKER 链），直接 ACCEPT
+   │
+   ▼
+ 转进容器
+```
+
+**因此：**
+
+- 你写的 `ufw deny 8080`，规则在 INPUT 链，而这个包**从头到尾没有进入 INPUT 链**，规则当然不生效。
+- 就算 ufw 在 FORWARD 链有默认拒绝策略，Docker 的放行规则也**排在更前面**，先命中先放行。
+- `ufw status` 里甚至看不到这个端口，但它实际上对外通着。
+
+典型踩坑现场：
+
+```bash
+sudo ufw default deny incoming     # 以为只留了 22
+sudo ufw allow 22/tcp
+
+docker run -d -p 3306:3306 mysql   # 结果 3306 对外是通的（只要安全组也放行）
+```
+
+---
+
+### 五、如何验证某个端口到底有没有暴露
+
+```bash
+# 1. 宿主机真实监听地址：0.0.0.0 是对外，127.0.0.1 是仅本机
+sudo ss -lntp | grep 8080
+# 通常能看到 docker-proxy 在监听（见《服务器运维相关 #24：ss 命令详解》）
+
+# 2. 看 -p 产生的 DNAT 规则（Docker 的转发映射）
+sudo iptables -t nat -L DOCKER -n
+
+# 3. 看 FORWARD 里 Docker 的放行规则与 DOCKER-USER 链
+sudo iptables -L FORWARD -n --line-numbers
+sudo iptables -L DOCKER-USER -n --line-numbers
+
+# 4. 对比 ufw 里有没有这个端口（通常没有，但端口依然通）
+sudo ufw status
+
+# 5. 从另一台机器实测可达性
+nc -zv <服务器公网IP> 8080
+```
+
+判断顺序：**先看监听地址（0.0.0.0 还是 127.0.0.1）→ 再看安全组有没有放行 → 最后从外部实测**。
+
+---
+
+### 六、腾讯云上的实际防线与做法
+
+各层对「Docker 发布端口」的拦截能力：
+
+| 手段 | 作用位置 | 能挡住 Docker 发布的端口吗 |
+|------|------|------|
+| 腾讯云安全组 | 云虚拟网络层，包到不了服务器 | **能**，最可靠 |
+| `ufw deny` / `firewalld` 普通规则 | 内核 INPUT 链 | **不能** |
+| `DOCKER-USER` 链规则 | 内核 FORWARD 链，先于 Docker 自己的规则 | **能** |
+| 发布时绑定 `127.0.0.1` | 根本不监听公网网卡 | **能**，最简单 |
+
+推荐按优先级使用：
+
+**① 安全组只放行必要端口**
+
+创建 CVM 时不要选「放通全部端口」那类宽松模板；一般只放行 22（建议限制来源 IP）、80、443。**即使 Docker 绕过了第 2 层，只要安全组没放行，公网仍然进不来。**
+
+**② 数据库 / Redis / 内部服务：绑定回环或不发布**
+
+```bash
+# 只让本机访问（例如本机 nginx 反代，或本机用 SSH 隧道访问）
+docker run -d -p 127.0.0.1:3306:3306 mysql
+
+# 或者干脆不加 -p，让同一 Docker 网络里的应用容器通过容器名访问
+docker network create appnet
+docker run -d --name db  --network appnet mysql
+docker run -d --name app --network appnet -p 127.0.0.1:8080:8080 myapp
+```
+
+也可以在 `/etc/docker/daemon.json` 里把默认绑定地址改成回环，以后漏写地址也不会暴露（需 `systemctl restart docker`，**需要对外的端口再显式写 `0.0.0.0:`**）：
+
+```json
+{
+  "ip": "127.0.0.1"
+}
+```
+
+**③ 必须对外发布，但想限制来源：用 `DOCKER-USER` 链**
+
+`DOCKER-USER` 是 Docker 专门留给用户的链，在 FORWARD 中先于 Docker 自己的规则执行：
+
+```bash
+# 只允许 1.2.3.4 访问所有被 Docker 发布的端口（eth0 为公网网卡，用 ip addr 确认）
+sudo iptables -I DOCKER-USER -i eth0 ! -s 1.2.3.4 -j DROP
+
+# 只拦截从公网访问被发布的 3306 端口
+sudo iptables -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 3306 --ctdir ORIGINAL -j DROP
+```
+
+两点注意：
+
+- 包到达 FORWARD 时目的地址已经被 DNAT 改写成「容器 IP:容器端口」，所以要按**原始宿主机端口**匹配，必须用 `conntrack --ctorigdstport`，直接写 `--dport 3306` 匹配的是容器内端口。
+- 这类规则**重启后会丢失**，需要用 `iptables-save` / `iptables-services` 等方式持久化，或做成 systemd 启动项。
+
+**④ 不要为了「让 ufw 生效」而关闭 Docker 的 iptables 管理**
+
+`daemon.json` 里设 `"iptables": false` 确实能让 Docker 不再写规则，但同时会破坏容器的 NAT 与端口发布，容器连外网都可能不通，需要自己手写全套规则，一般不推荐。
+
+**⑤ firewalld 用户的额外坑**
+
+在 CentOS / RHEL 上，`firewall-cmd --reload` 可能让 Docker 写入的规则丢失，表现为容器突然访问不了外网或端口发布失效，**重载防火墙后执行一次 `sudo systemctl restart docker`** 即可恢复。
+
+---
+
+### 七、那句「只兼容 iptables-nft 和 iptables-legacy」是什么意思
+
+Linux 内核里有两代包过滤接口，对应不同的命令：
+
+| 名称 | 是什么 |
+|------|------|
+| `iptables-legacy` | 老框架（x_tables），用 iptables 语法直接写入 |
+| `iptables-nft` | **兼容层**：命令仍是 iptables 语法，但规则实际存进新的 nf_tables 框架 |
+| `nft`（原生 nftables） | 新框架的原生命令与语法，规则结构和 iptables 完全不同 |
+
+查看当前 `iptables` 命令属于哪一种：
+
+```bash
+iptables --version
+# iptables v1.8.x (nf_tables)  → iptables-nft
+# iptables v1.8.x (legacy)     → iptables-legacy
+```
+
+这句话的含义是：**Docker 引擎是通过调用 `iptables` 命令来写规则的**，所以用 `iptables-legacy` 或 `iptables-nft` 都可以；但如果你直接用原生 `nft` 命令手写了一套防火墙规则，Docker 既读不懂它，也无法与之协调规则顺序，可能出现两套规则互相冲突、该拦的没拦住，或 Docker 的放行规则抢先命中的情况。
+
+实践建议：
+
+- 防火墙就走 **ufw / firewalld / iptables** 这条线管理，**不要混用手写原生 nft 规则**。
+- 同一台机器上别让 `iptables-legacy` 与 `iptables-nft` 两套各写各的，否则会出现「`iptables -L` 看不全规则」的错觉。
+- 较新版本的 Docker 在逐步加入对原生 nftables 的支持，生产环境启用前，以官方文档为准。
+
+---
+
+### 八、常见误区
+
+| 误区 | 实际情况 |
+|------|------|
+| 「ufw 只开了 22 端口，其他端口都是关的」 | 对 Docker 发布的端口不成立，它们不受 ufw 普通规则约束 |
+| 「`-p` 只是给宿主机内部开口子，不会对外」 | 默认 `0.0.0.0`，就是对外发布；要仅本机访问必须写 `127.0.0.1:` |
+| 「有安全组就不用管系统防火墙和 Docker 绑定地址」 | 安全组是兜底，但一旦被放宽（或同网段内网互通），就没有第二道防线了，建议多层都做 |
+| 「`ufw status` 里没有这个端口，就说明没暴露」 | 要用 `ss -lntp`、`iptables -t nat -L DOCKER -n`、外部实测来确认 |
+| 「`EXPOSE` 写了就是开放了端口」 | `EXPOSE` 仅是文档说明，不产生网络效果 |
+| 「ufw / firewalld 是个拦包的系统进程」 | 拦包的是内核 netfilter，它们只是规则管理工具 |
+
+---
+
+### 九、一句话总结
+
+> **云服务器有两层防火墙：腾讯云安全组在外，内核 netfilter 在内（ufw / firewalld 只是管理它的工具）。而 `docker run -p` 默认就是把端口发布到公网网卡，并且 Docker 自己写的 DNAT + FORWARD 规则走的是 FORWARD 链，不经过 ufw / firewalld 管的 INPUT 链，所以它们挡不住。** 在腾讯云上的做法是：安全组严格收口；数据库等内部服务用 `-p 127.0.0.1:端口:端口` 或不发布；确需限制来源的对外端口用 `DOCKER-USER` 链；防火墙统一走 iptables 系，不手写原生 nft 规则。
+
+---
+
+<a id="20-docker-hub-是什么为什么自建应用也离不开公共镜像仓库"></a>
+
+## 20. Docker Hub 是什么，为什么自建应用也离不开公共镜像仓库
 
 ### 问题
 
@@ -8555,9 +8857,9 @@ toomanyrequests: You have reached your pull rate limit.
 
 ---
 
-<a id="20-docker-在真实场景中的使用流程构建-推送-部署"></a>
+<a id="21-docker-在真实场景中的使用流程构建-推送-部署"></a>
 
-## 20. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）
+## 21. Docker 在真实场景中的使用流程（构建 → 推送 → 部署）
 
 ### 问题
 
@@ -8721,9 +9023,9 @@ docker buildx build --platform linux/amd64,linux/arm64 \
 
 ---
 
-<a id="21-dockerfile-是什么从装修清单理解镜像构建"></a>
+<a id="22-dockerfile-是什么从装修清单理解镜像构建"></a>
 
-## 21. Dockerfile 是什么：从「装修清单」理解镜像构建
+## 22. Dockerfile 是什么：从「装修清单」理解镜像构建
 
 ### 问题
 
@@ -8826,9 +9128,9 @@ CMD ["./hello"]
 
 ---
 
-<a id="22-dockerfile-指令速查与六组格式陷阱"></a>
+<a id="23-dockerfile-指令速查与六组格式陷阱"></a>
 
-## 22. Dockerfile 指令速查与六组格式陷阱
+## 23. Dockerfile 指令速查与六组格式陷阱
 
 ### 问题
 
@@ -9054,9 +9356,9 @@ ENTRYPOINT ["/app"]              # 8. 启动命令
 
 ---
 
-<a id="23-workdir-与容器内路径appouthello-到底落在哪"></a>
+<a id="24-workdir-与容器内路径appouthello-到底落在哪"></a>
 
-## 23. WORKDIR 与容器内路径：`/app`、`/out/hello` 到底落在哪
+## 24. WORKDIR 与容器内路径：`/app`、`/out/hello` 到底落在哪
 
 ### 问题
 
@@ -9175,9 +9477,9 @@ docker run --rm --mount type=bind,source=$(pwd),target=/app,readonly myapp
 
 ---
 
-<a id="24-层与构建缓存为什么要把-gomod-单独先拷"></a>
+<a id="25-层与构建缓存为什么要把-gomod-单独先拷"></a>
 
-## 24. 层与构建缓存：为什么要把 go.mod 单独先拷
+## 25. 层与构建缓存：为什么要把 go.mod 单独先拷
 
 ### 问题
 
@@ -9361,9 +9663,9 @@ ls img/*/                             # 每层一个目录，看各层体积差�
 
 ---
 
-<a id="25-docker-build-t-hello-逐字拆解构建上下文与-dockerignore"></a>
+<a id="26-docker-build-t-hello-逐字拆解构建上下文与-dockerignore"></a>
 
-## 25. `docker build -t hello .` 逐字拆解：构建上下文与 .dockerignore
+## 26. `docker build -t hello .` 逐字拆解：构建上下文与 .dockerignore
 
 ### 问题
 
@@ -9496,9 +9798,9 @@ docker run --rm hello         # 直接运行
 
 ---
 
-<a id="26-多阶段构建从-800mb-瘦到-10mb"></a>
+<a id="27-多阶段构建从-800mb-瘦到-10mb"></a>
 
-## 26. 多阶段构建：从 800MB 瘦到 10MB
+## 27. 多阶段构建：从 800MB 瘦到 10MB
 
 ### 问题
 
@@ -9802,9 +10104,9 @@ EXPOSE 80
 
 ---
 
-<a id="27-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数"></a>
+<a id="28-buildkit-高级构建cache-挂载secret-挂载与编译瘦身参数"></a>
 
-## 27. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数
+## 28. BuildKit 高级构建：cache 挂载、secret 挂载与编译瘦身参数
 
 ### 问题
 
@@ -10168,9 +10470,9 @@ ENTRYPOINT ["/agenteam"]
 
 > **`cache` 挂载解决「重复下载/重复编译」，`secret` 挂载解决「凭证不能进镜像」，`-trimpath / -buildvcs=false / -ldflags="-s -w"` 解决「产物更小更干净」——三者叠加，才得到一个又快、又小、又没有秘密的生产镜像。** 收尾再补两刀：**非 root 运行、exec 格式 `ENTRYPOINT` 保证信号直达**，才是真正能上 K8s 滚动更新的镜像。
 
-<a id="28-kubernetes-入门它因何出现解决了什么问题"></a>
+<a id="29-kubernetes-入门它因何出现解决了什么问题"></a>
 
-## 28. Kubernetes 入门：它因何出现、解决了什么问题
+## 29. Kubernetes 入门：它因何出现、解决了什么问题
 
 ### 问题
 
@@ -10272,9 +10574,9 @@ K8s 不是凭空诞生的，而是云计算和微服务演进到一定阶段后�
 
 ---
 
-<a id="29-kubernetes-集群搭建选型与本地实验环境kind-minikube"></a>
+<a id="30-kubernetes-集群搭建选型与本地实验环境kind-minikube"></a>
 
-## 29. Kubernetes 集群搭建选型与本地实验环境（kind / minikube）
+## 30. Kubernetes 集群搭建选型与本地实验环境（kind / minikube）
 
 ### 问题
 
@@ -10419,9 +10721,9 @@ kubectl cluster-info
 
 ---
 
-<a id="30-用-kubeadm-部署集群上节点准备与组件安装"></a>
+<a id="31-用-kubeadm-部署集群上节点准备与组件安装"></a>
 
-## 30. 用 kubeadm 部署集群（上）：节点准备与组件安装
+## 31. 用 kubeadm 部署集群（上）：节点准备与组件安装
 
 ### 问题
 
@@ -10642,9 +10944,9 @@ sudo kubeadm config images pull \
 
 ---
 
-<a id="31-用-kubeadm-部署集群下initkubeconfigcni-与-join"></a>
+<a id="32-用-kubeadm-部署集群下initkubeconfigcni-与-join"></a>
 
-## 31. 用 kubeadm 部署集群（下）：init、kubeconfig、CNI 与 join
+## 32. 用 kubeadm 部署集群（下）：init、kubeconfig、CNI 与 join
 
 ### 问题
 
@@ -10823,9 +11125,9 @@ kubectl run busybox --rm -it --image=busybox:1.36 -- sh
 
 ---
 
-<a id="32-kubectl-访问与集群配置kubeconfigcontextnamespace-与-rbac"></a>
+<a id="33-kubectl-访问与集群配置kubeconfigcontextnamespace-与-rbac"></a>
 
-## 32. kubectl 访问与集群配置：kubeconfig、Context、Namespace 与 RBAC
+## 33. kubectl 访问与集群配置：kubeconfig、Context、Namespace 与 RBAC
 
 ### 问题
 
@@ -11082,9 +11384,9 @@ kubectl describe resourcequota dev-quota -n dev
 
 ---
 
-<a id="33-kubernetes-部署应用实操deploymentserviceingress配置与存储"></a>
+<a id="34-kubernetes-部署应用实操deploymentserviceingress配置与存储"></a>
 
-## 33. Kubernetes 部署应用实操：Deployment、Service、Ingress、配置与存储
+## 34. Kubernetes 部署应用实操：Deployment、Service、Ingress、配置与存储
 
 ### 问题
 
@@ -11461,9 +11763,9 @@ kubectl delete -f all-in-one.yaml
 
 ---
 
-<a id="34-kubernetes-日常运维与故障排查"></a>
+<a id="35-kubernetes-日常运维与故障排查"></a>
 
-## 34. Kubernetes 日常运维与故障排查
+## 35. Kubernetes 日常运维与故障排查
 
 ### 问题
 
@@ -11691,9 +11993,9 @@ kubectl logs web-xxx -n dev --since=10m --timestamps --tail=100
 
 ---
 
-<a id="35-helm-入门kubernetes-的包管理器"></a>
+<a id="36-helm-入门kubernetes-的包管理器"></a>
 
-## 35. Helm 入门：Kubernetes 的包管理器
+## 36. Helm 入门：Kubernetes 的包管理器
 
 ### 问题
 
