@@ -2,11 +2,12 @@
 
 ## 目录
 
+
 ### 后台开发相关
 
 - [1. Context 传递登录态的技术方案](#1-context-传递登录态的技术方案)
 - [2. JWT 签名（signToken）与验签（VerifyToken）原理](#2-jwt-签名signtoken与验签verifytoken原理)
-- [3. Nginx proxy_pass 末尾斜杠的差别（反代路径改写规则）](#3-nginx-proxy_pass-末尾斜杠的差别反代路径改写规则)
+- [3. Nginx proxy\_pass 末尾斜杠的差别（反代路径改写规则）](#3-nginx-proxy_pass-末尾斜杠的差别反代路径改写规则)
 - [4. 多后端服务共存时的 URL 路径分层与网关前缀最佳实践](#4-多后端服务共存时的-url-路径分层与网关前缀最佳实践)
 - [5. 仅 loopback 的 gRPC 服务与网关反代的意义及实现](#5-仅-loopback-的-grpc-服务与网关反代的意义及实现)
 - [6. 前端调用 gRPC 服务还是 HTTP 网关？两者有何区别？](#6-前端调用-grpc-服务还是-http-网关两者有何区别)
@@ -35,6 +36,7 @@
 - [6. SSE流式传输的原理（为什么流式输出用SSE而不是websocket）](#6-sse流式传输的原理为什么流式输出用sse而不是websocket)
 - [7. DNS Rebinding 攻击详解](#7-dns-rebinding-攻击详解)
 - [8. CORS 攻击（跨域资源共享配置不当）详解](#8-cors-攻击跨域资源共享配置不当详解)
+
 
 ### 服务器应用部署
 
@@ -75,12 +77,13 @@
 - [35. Kubernetes 日常运维与故障排查](#35-kubernetes-日常运维与故障排查)
 - [36. Helm 入门：Kubernetes 的包管理器](#36-helm-入门kubernetes-的包管理器)
 
+
 ### 服务器运维相关
 
 - [1. Linux 命令行提示符解析](#1-linux-命令行提示符解析)
 - [2. 如何查看和修改主机名](#2-如何查看和修改主机名)
 - [3. hostnamectl 命令的工作原理](#3-hostnamectl-命令的工作原理)
-- [4. 利用终端工具连接云服务器后，终端提示符显示为 "bash-5.2$" 这种格式的原因](#4-利用终端工具连接云服务器后终端提示符显示为-bash-52-这种格式的原因)
+- [4. 利用终端工具连接云服务器后，终端提示符显示为 "bash-5.2\$" 这种格式的原因](#4-利用终端工具连接云服务器后终端提示符显示为-bash-52-这种格式的原因)
 - [5. 如何查看云服务器的基本信息](#5-如何查看云服务器的基本信息)
 - [6. 新云服务器的必要基础配置](#6-新云服务器的必要基础配置)
 - [7. SSH 免密登录的原理](#7-ssh-免密登录的原理)
@@ -124,6 +127,8 @@
 - [4. 用 Docker 在本地跑通 Kafka 第一条消息：从部署、创建 Topic 到生产、消费、重放](#4-用-docker-在本地跑通-kafka-第一条消息从部署创建-topic-到生产消费重放)
 - [5. Kafka 的 Partition 与 Consumer Group：组内分区归属、Offset 与削峰配置](#5-kafka-的-partition-与-consumer-group组内分区归属offset-与削峰配置)
 - [6. 用 Go（kafka-go）实现第一个生产者与消费者：先起消费者、再发消息的完整流程](#6-用-gokafka-go实现第一个生产者与消费者先起消费者再发消息的完整流程)
+- [7. Kafka 消息顺序性：以工单状态流转为例的乱序来源与三层保障](#7-kafka-消息顺序性以工单状态流转为例的乱序来源与三层保障)
+- [8. Kafka 消费者数与分区数的关系、重平衡的触发条件、分配策略与协议](#8-kafka-消费者数与分区数的关系重平衡的触发条件分配策略与协议)
 
 ### Agent相关
 
@@ -143,6 +148,7 @@
 ## 后台开发相关
 
 <a id="1-context-传递登录态的技术方案"></a>
+
 
 ## 1. Context 传递登录态的技术方案
 
@@ -645,6 +651,7 @@ func main() {
 
 <a id="2-jwt-签名signtoken与验签verifytoken原理"></a>
 
+
 ## 2. JWT 签名（signToken）与验签（VerifyToken）原理
 
 #### 一、JWT 是什么
@@ -973,6 +980,7 @@ location ~ ^/api/ {
 
 正则 location 由于无法静态确定"前缀有多长"，Nginx 直接禁止带 URI 的写法。
 
+
 ### 六、如何快速判断当前线上 404 是不是这个问题
 
 排查步骤（按顺序执行）：
@@ -1087,6 +1095,7 @@ https://domain/hwan/api/gold/v1/volume_oi
 
 ---
 
+
 ### 三、能不能让浏览器直接请求 `https://domain/v1/by_date`？
 
 可以，但要付出代价。下面是用户在排查时提出过的一个错误方案：
@@ -1127,6 +1136,7 @@ location ^~ /api/news/ {
 - 丢掉 `/v1` 也不利于将来 API 版本演进。
 
 ---
+
 
 ### 四、最佳实践（保持 proto 干净，三层各司其职）
 
@@ -1432,6 +1442,7 @@ server: {
 
 ---
 
+
 ### 八、常见错误与排查
 
 | 现象 | 原因 | 解决 |
@@ -1491,6 +1502,7 @@ service → usecase → repository → PostgreSQL
    ▲
    └── 结果沿原路返回，网关再把 gRPC 响应转回 JSON
 ```
+
 
 ### 四、实现方式（Go 代码拆解）
 
@@ -1711,6 +1723,7 @@ go startHTTPGateway(cfg, goldSvc)   // 监听 :8080
 - **路由不是手写的**，是 `protoc-gen-grpc-gateway` 这个 protoc 插件**在编译期**根据 `.proto` 文件里的 `google.api.http` 注解**自动生成**到一份叫 `xxx.pb.gw.go` 的代码里，用一行 `pb.RegisterXxxServiceHandlerXxx(...)` 就能把所有路由批量塞进 `mux`。
 - **双端口（gRPC + HTTP）**是为了**用一份业务实现同时服务两类客户端**：gRPC 端口（`:50052`）服务后端微服务之间高效通信，HTTP 端口（`:8082`）服务浏览器/移动端等只能走 HTTP/JSON 的客户端。两端共享同一个 `*service.GoldService` 单例，**业务逻辑只写一份**。
 
+
 ### 二、路由注册的完整链路（编译期 → 运行期）
 
 ```mermaid
@@ -1780,6 +1793,7 @@ http.ListenAndServe(cfg.Server.HTTPPort, mux)                      // 启动 HTT
 ```
 
 **真相**：你「看不到」`mux.HandleFunc` 的根本原因——它被插件生成、藏在外部 module 里、被一行 `Register...` 函数批量执行掉。这正是 grpc-gateway 的精髓：**单一契约（`.proto`）驱动 gRPC server + gRPC client + HTTP 路由 + Swagger 四份代码同时产出**。
+
 
 ### 三、双端口架构：gRPC + HTTP 各司其职
 
@@ -1901,6 +1915,7 @@ flowchart TB
 
 在用 gRPC + grpc-gateway 定义接口时，`.proto` 里的 `option (google.api.http)` 路径到底该怎么写？要不要把产品名（如 `/api/agently`）写进去？动词式的 `/auth/register`、`/switch`、`/chat` 是不是不够规范？企业级做法是怎样的？
 
+
 ### 一、两个核心原则
 
 #### 原则 1：契约与部署拓扑解耦（路径里不写部署前缀）
@@ -1930,6 +1945,7 @@ RPC 风格的 `/auth/register`、`/switch` 是"动词满天飞"；Google API 设
 - **标准 CRUD 用 HTTP 动词**：`GET`（查）、`POST`（建）、`PATCH/PUT`（改）、`DELETE`（删）。
 - **非 CRUD 的"动作型"接口用自定义方法**：路径里用冒号 `:动词`，如 `:switch`、`:chat`、`:archive`、`:login`。
 - **版本前缀**：路径带 `/v1`，与 proto 的 `package xxx.v1` 对齐，便于将来 `v2` 并存。
+
 
 ### 二、实战改造对照表（以 Agently 为例）
 
@@ -2046,6 +2062,7 @@ var _ AnClawStore = (*StoreService)(nil)
    - 若 `StoreService` 有必填字段（如 `db *sql.DB`、`logger *zap.Logger`），`&StoreService{}` 会创建一个字段全 nil 的"半成品"实例。
    - `(*StoreService)(nil)` 就是 nil，反正也用不到，语义更明确。
 
+
 ### 三、这行代码到底在防什么 —— "接口漂移"
 
 **"接口漂移"**：接口和实现悄悄跑偏了，直到运行时才爆炸。
@@ -2154,6 +2171,7 @@ var _ ExtFlowWriter = (*TicketFlowWriter)(nil)
 它们之间是"单机内防抢"与"集群内防抢"的天壤之别。
 
 ---
+
 
 ### 一、互斥锁（sync.Mutex）—— 单机内的"独占通行证"
 
@@ -2264,6 +2282,7 @@ func process() {
 
 ---
 
+
 ### 二、读写锁（sync.RWMutex）—— 读多写少场景的"智能门禁"
 
 #### 🎫 生活场景类比：图书馆阅览室
@@ -2333,6 +2352,7 @@ Go 的 RWMutex 采用**写者优先**策略：一旦有写锁在排队，后续�
 如果读写比例接近 1:1，RWMutex 反而因为更复杂的内部状态管理比 Mutex 更慢。只在读明显多于写时才用。
 
 ---
+
 
 ### 三、Redis 分布式锁 —— 跨机器的"全球统一门票"
 
@@ -2467,6 +2487,7 @@ sequenceDiagram
 
 ---
 
+
 ### 四、三者对比总结
 
 #### 一张表看懂全部区别
@@ -2598,6 +2619,7 @@ if subtle.ConstantTimeCompare([]byte(got), []byte(expected)) != 1 {
 
 `reflect.TypeOf(cfg)`、`reflect.Ptr`、`reflect.New(cfgReflectType.Elem()).Interface()` 是 Go 反射（reflect）中处理"运行时动态创建实例"的常见组合，广泛出现在配置加载库（如 Viper）、依赖注入框架、ORM 映射、序列化框架等场景。下面逐个解释，并补充几个最容易踩坑的细节。
 
+
 ### 一、reflect.TypeOf(cfg) —— 获取类型信息
 
 ```go
@@ -2653,6 +2675,7 @@ t := reflect.TypeOf(s4)
 fmt.Println(t)          // map[string]string
 fmt.Println(t.Kind())   // map
 ```
+
 
 ### 二、reflect.ValueOf() —— 获取反射值对象
 
@@ -2800,6 +2823,7 @@ if t.Kind() == reflect.Ptr {
 }
 ```
 
+
 ### 三、reflect.New(cfgReflectType.Elem()).Interface() —— 动态创建新实例
 
 ```go
@@ -2832,6 +2856,7 @@ newCfg := newPtr.Interface().(*MyConfig)
 - 配置库：根据传入的 `cfg` 类型，动态创建一个同类型空实例用于填充配置；
 - JSON/YAML 反序列化：先分配一个新的结构体指针再传给 `json.Unmarshal`；
 - 工厂模式：根据类型动态创建对象。
+
 
 ### 四、三者协同的典型场景（配置加载，用反射完成解引用和赋值）
 
@@ -2965,6 +2990,7 @@ func ParsePrivateKeyPEM(data []byte) (ed25519.PrivateKey, error) {
 要理解这段代码，可以用一个形象的比喻：**Ed25519 是"锁的材质"（加密算法），而 PKCS#8 是"装钥匙的盒子"（数据格式）**。
 
 ---
+
 
 ### 一、Ed25519 是什么？（密码学算法）
 
@@ -3264,6 +3290,7 @@ func NewServer(host string, port int, timeout time.Duration, maxConn int) *Serve
 
 ---
 
+
 ### 二、解决方案：函数式选项（Functional Options）
 
 核心思想是：**把配置项变成一个一个的函数，通过闭包来修改内部配置**。
@@ -3490,6 +3517,7 @@ func main() {
 
 对称加密和非对称加密有什么区别？各自的主要用处是什么？
 
+
 ### 解答
 
 #### 一、对称加密
@@ -3557,6 +3585,7 @@ import "github.com/hwanyan/foo"
 > 直觉上「import 了 github 的包就去 github 拉」是 **GOPATH 时代（`GO111MODULE=off`）** 的行为。Go 1.13 起默认走代理，这个直觉就不再成立了。
 
 ---
+
 
 ### 二、默认查找链：GOPROXY 协议 → direct
 
@@ -3725,6 +3754,7 @@ go env GOPROXY GONOPROXY GOPRIVATE
 
 ---
 
+
 ### 二、四种解决方式
 
 #### 方案 1：`GOPRIVATE` + git 直连（适合开发机）
@@ -3803,6 +3833,7 @@ go build -mod=vendor .   # 构建时只读 vendor
 CI 里先把依赖预下载到持久化的 `GOMODCACHE`（例如配 `--mount=type=cache` 或挂卷），后续构建设 `GOPROXY=off`，只读缓存、不联网。
 
 ---
+
 
 ### 三、`GOPRIVATE` / `GONOPROXY` / `GONOSUMDB` 怎么配
 
@@ -3970,6 +4001,7 @@ go env GOMODCACHE GOPATH
 
 ---
 
+
 ### 二、代理缓存与「不可变构建」
 
 先分清两个「缓存」——名字像，但不是一回事：
@@ -4112,6 +4144,7 @@ go env -w GOPRIVATE=github.com/hwanyan/*     # 同时跳过代理和 sumdb
 
 ---
 
+
 ### 六、企业统一代理：一个环境变量搞定全公司
 
 `GOPROXY` 就是环境变量，和代码无关：
@@ -4154,6 +4187,7 @@ go env -w GOPROXY=https://goproxy.company.com,https://goproxy.cn,direct
 ## 计算机网络相关
 
 <a id="1-什么是代理和反向代理"></a>
+
 
 ## 1. 什么是代理和反向代理
 
@@ -4318,6 +4352,7 @@ location /static/ {
 
 <a id="2-mcp-协议的两种传输方式sse-transport-streamable-http"></a>
 
+
 ## 2. MCP 协议的两种传输方式（SSE Transport / Streamable HTTP）
 
 #### 1. SSE Transport（/sse）
@@ -4401,6 +4436,7 @@ nginx: [emerg] invalid value "2" in proxy_http_version
 
 **唯一让 nginx 用 HTTP/2 反代的情况：后端是 gRPC 服务，且用 `grpc_pass` 而非 `proxy_pass`。** 普通 HTTP/JSON 反代不行。
 
+
 ### 四、为什么 nginx 一直不做 HTTP/2 反代？
 
 nginx 作者明确表态过：**反代到后端用 HTTP/2 没有实际收益，反而更糟**。
@@ -4457,6 +4493,7 @@ server {
     }
 }
 ```
+
 
 ### 六、加分项：在 upstream 上启用 keepalive 真长连接
 
@@ -4559,6 +4596,7 @@ HTTP 是**请求-响应**模型，也就是"客户端问一句、服务端答一
 | **协议标识** | `ws://`（明文）、`wss://`（TLS 加密） |
 
 ---
+
 
 ### 三、WebSocket 是怎么"握手"的
 
@@ -4709,6 +4747,7 @@ sequenceDiagram
 6. **wss 与 TLS**：生产环境务必使用 `wss://`，防止中间人窃听和劫持。
 
 <a id="5-什么是内网穿透"></a>
+
 
 ## 5. 什么是内网穿透
 
@@ -4945,6 +4984,7 @@ data: 这是一条普通消息
 
 ---
 
+
 ### 四、SSE vs WebSocket vs 轮询 —— 如何选择？
 
 ```mermaid
@@ -4977,6 +5017,7 @@ flowchart TD
 > - **不需要老协议** → HTTP/2 Server Push已被Chrome废弃，不要用
 
 ---
+
 
 ### 五、SSE的底层实现原理
 
@@ -5078,6 +5119,7 @@ flowchart TD
 
 ---
 
+
 ### 七、SSE vs WebSocket 选型：流式输出为什么不用 WebSocket
 
 LLM 流式输出的通信形态是"一问多答"的**单向推送**：客户端只在开始时发一次请求，之后全程是"服务器 → 客户端"的持续推送。这恰好就是 SSE 的定义——单向推送；而 WebSocket 的核心卖点是**全双工双向**，用在流式输出上属于"杀鸡用牛刀"。
@@ -5111,6 +5153,7 @@ LLM 流式输出的通信形态是"一问多答"的**单向推送**：客户端�
 一句话总结：**单向推送用 SSE，双向实时才用 WebSocket。**
 
 ---
+
 
 ### 八、SSE的生产环境注意事项
 
@@ -5208,6 +5251,7 @@ flowchart LR
 
 什么是 DNS Rebinding（DNS 重绑定）攻击？它是如何绕过浏览器同源策略、进而攻击内网服务的？
 
+
 ### 解答
 
 #### 一句话概念
@@ -5296,6 +5340,7 @@ steal();
 ### 问题
 
 什么是 CORS 攻击？CORS 不是浏览器用来"防止跨域"的安全机制吗，为什么还会被攻击？
+
 
 ### 解答
 
@@ -5415,6 +5460,7 @@ func cors(next http.Handler) http.Handler {
 ### 问题
 
 如何在服务器上编译基于 go 实现的后端代码并部署？
+
 
 ### 解答
 
@@ -5662,6 +5708,7 @@ dist/
 
 ---
 
+
 ### 六、部署到 Nginx
 
 #### 6.1 复制构建产物
@@ -5877,6 +5924,7 @@ Vite 默认 `base: '/'`，构建产物 `dist/index.html` 里对 JS/CSS 的引用
 
 而项目实际部署在 `/nucur/` 下，浏览器会去请求 `https://domain/assets/index-xxx.js`（丢了 `/nucur/` 前缀），资源 404 → 脚本/CSS 加载失败 → React/Vue 未挂载 → 白屏。
 
+
 ### 三、解决办法（三步）
 
 **1. 配置 `base` 为部署子路径（nginx 做了映射的前提下通常只需要修改这个点）**
@@ -5994,6 +6042,7 @@ React Router 同步设置 basename：
 
 因此"带末尾斜杠"是正确的推荐写法。
 
+
 ### 二、为什么 proto 定义 `/v1/...` 而非 `/agenteam/v1/...`
 
 **问题 1：`/v1/` 前缀的意义是版本控制吗？**
@@ -6014,6 +6063,7 @@ React Router 同步设置 basename：
 - **对外前缀是"网关/边界"关注点**：应由 nginx/API Gateway 负责。同一个后端可同时被多个前缀/域名接入（内网 `agenteam-internal.local/v1/...`，外网 `www.domain/api/agenteam/v1/...`），后端代码无需任何改动。
 
 > **一句话总结**：`/v1/` 属于接口协议本身的版本标识，应写进 proto；而 `/agenteam` 这类项目名前缀属于外部访问路径/网关路由，应交由 nginx 等边界层处理，两者分层解耦、各自变化互不影响。这与"Vite base 路径"是同一思路：部署在哪个子路径下属于构建/部署配置层，不应硬编码进业务代码。
+
 
 ### 三、多服务共享入口时的分发方案
 
@@ -6077,6 +6127,7 @@ news.domain.com     → proxy_pass http://127.0.0.1:8089/;
 
 单台云服务器上承载了多个前端静态站点与后端服务（mildlab 主站、agently、hwan、chunhua、nucur、agenteam 等前端，以及与之对应的多个后端端口），全部路由规则堆在 `mynginx.conf` 一个文件里，导致文件动辄数百行、混杂了 upstream 定义、HTTP→HTTPS 重定向、SSL 配置、十几个前端 `location` 与后端反代 `location`，既臃肿又难维护。核心诉求是：**如何把这个单文件安全、清晰地拆分成多个可独立维护的模块？**
 
+
 ### 一、原方案存在的问题
 
 在动手拆分前，需要先认清原单文件配置里的几个隐患：
@@ -6109,6 +6160,7 @@ nginx 解析配置按空白符切分 token（词法分析器 `ngx_conf_read_toke
 - 每新增/下线一个项目，都要改动主文件，误改风险高；
 - 各项目无法独立纳入各自 git 仓库、由不同人维护；
 - upstream 端口分配散落，容易冲突。
+
 
 ### 二、新方案：include 分治的模块化拆分
 
@@ -6277,6 +6329,7 @@ location ^~ /github-webhook/ {
 }
 ```
 
+
 ### 三、拆分过程中的关键坑
 
 **1. `include` 只是文本拼接，同一上下文不能重复声明同一指令**
@@ -6313,6 +6366,7 @@ location ^~ /github-webhook/ {
 | upstream 管理 | 端口分配散落，易冲突 | 集中在 `00-upstreams.conf`，一眼看清所有端口 |
 | SSL 配置 | 多处重复，TLS 策略不统一 | 抽 `ssl-common.conf`，一处修改全局生效 |
 | 语法隐患 | `^~/xxx/` 缺空格导致路由失效 | 统一 `^~ /xxx/` 规范写法 |
+
 
 ### 五、具体实践
 
@@ -6381,6 +6435,7 @@ systemctl reload nginx   # 或 nginx -s reload
 本小节分为三部分：**① Jenkins 安装（CentOS 8）**、**② 后端服务部署流水线配置**、**③ GitHub Webhook Secret 配置**。
 
 ---
+
 
 ### 一、Jenkins 安装流程（CentOS 8）
 
@@ -6465,6 +6520,7 @@ sudo journalctl -u jenkins -n 20 --no-pager
 | systemd override 配置未生效 | 未正确保存或格式错误 | 检查 `/etc/systemd/system/jenkins.service.d/override.conf` 存在且语法正确 |
 
 ---
+
 
 ### 二、后端服务部署流水线（Pipeline）配置
 
@@ -6651,6 +6707,7 @@ checkout([
 
 ---
 
+
 ### 三、GitHub Webhook Secret 配置
 
 #### 1. Secret 是什么
@@ -6704,6 +6761,7 @@ Secret **不在任务（Job/Pipeline）配置页里**，而是在 Jenkins 全局
 ### 问题
 
 如何实现"开发人员把代码 push 到 GitHub 后，Jenkins 自动拉取最新代码并触发构建 / 部署任务"？
+
 
 ### 解答
 
@@ -6863,6 +6921,7 @@ Jenkins 端校验逻辑（伪代码）：
 
 在切换到 Jenkins 管理应用部署后：① 如何在 Jenkins 里设置服务器开机时自动启动应用？② 如果 Jenkins 设置了自启，那之前配置的 `systemctl enable app` 会不会在启动时产生端口冲突？
 
+
 ### 解答
 
 #### 一、先厘清核心概念：Jenkins 不"托管"应用进程
@@ -6948,6 +7007,7 @@ jenkins ALL=(ALL) NOPASSWD: /usr/bin/mv, /usr/bin/chown, /usr/bin/systemctl rest
 也有人反过来想："既然用了 Jenkins 管理部署，`user-nucur` 是不是多余了？干脆删掉它，把 `/opt/nucur` 交给 jenkins 直接操作？"
 
 这两种做法分别错在哪？最佳实践应该怎么设计权限边界？
+
 
 ### 解答
 
@@ -7125,6 +7185,7 @@ jenkins 在整个 `/opt/nucur` 里，标准情况下唯一能写的地方就是 
 
 前端 `nucur-web` 的 Jenkins 部署脚本把打包产物部署到 `/opt/www/nucur`，为了让 CI 能写入，把该目录权限调整为 `drwxr-xr-x jenkins jenkins`。这样做是否标准？有哪些权限隐患？
 
+
 ### 解答
 
 #### 一、为什么前端不能直接类比后端
@@ -7207,6 +7268,7 @@ npm warn install-scripts   esbuild@0.21.5 (postinstall: node install.js)
 ### 问题
 
 Docker 是什么？它解决了什么问题？如何编写一个简单的 Docker 部署脚本？
+
 
 ### 解答
 
@@ -7405,6 +7467,7 @@ chmod +x deploy.sh
 ### 问题
 
 如何把一个原本"裸机部署"（编译二进制 → mv → systemctl restart）的 Go 后端服务，改造成 Docker 化交付？改造过程中有哪些容易踩的坑？
+
 
 ### 解答
 
@@ -7693,6 +7756,7 @@ fi
 
 nucur 服务依赖宿主机的一些本地资源：`/opt/nucur/env/env.config`（环境变量配置，含数据库 DSN、配置开关等）、`/opt/nucur/log/`（生成的日志）、`/opt/nucur/uploads/`（用户上传的资源，通过 nginx 暴露路径访问）、`/opt/nucur/bin/nucur`（可执行二进制）。改用 Docker 后这些资源要如何处理？Docker 的价值是不是就是把应用及所有依赖环境全部打进镜像？
 
+
 ### 解答
 
 #### 一、核心前提：Docker 打包的是"构建时确定的执行环境"，而非"一切"
@@ -7781,6 +7845,7 @@ nginx 跑在宿主机上（非容器化），直接配置 `location /uploads/ { 
 ### 问题
 
 服务器装好 Docker 后，要打通 GitHub → Jenkins → Docker 链路，是否需要执行 `sudo usermod -aG docker jenkins`？不配置会怎样？有哪些更安全的替代方案？
+
 
 ### 解答
 
@@ -7891,6 +7956,7 @@ environment {
 
 Jenkins 未在 nginx 配置 8086 映射，但在云安全组里对 `0.0.0.0/0` 开放了 8086（为了 GitHub 回调）。这是否等于把 Jenkins 暴露在公网？还能不能做 `usermod -aG docker jenkins`？收敛后是否就无法管理流水线了？
 
+
 ### 解答
 
 #### 一、安全组 `0.0.0.0/0` 确实等于全公网暴露
@@ -7990,6 +8056,7 @@ location /github-webhook/ {
 ### 问题
 
 如何落地「nginx 接管公网入口、Jenkins 本体完全不直接暴露」的方案？给出可执行的完整步骤。
+
 
 ### 解答
 
@@ -8193,6 +8260,7 @@ curl -I https://jenkins.yourdomain.com/
 
 对于个人开发的单服务器应用（如 nucur 这种 Go 项目），用 Docker 是不是显得 "杀鸡焉用牛刀"？其实 github + jenkins 就已足够？
 
+
 ### 解答
 
 #### 一、为什么对 Go 项目来说，Docker 的核心卖点基本不存在
@@ -8287,6 +8355,7 @@ Jenkins 流水线简化为：`go build → scp 到目标路径 → systemctl res
 
 ---
 
+
 ### 二、「配置 YUM 源」到底改了什么
 
 执行完 `yum-config-manager --add-repo <url>`，系统里只多了一个文件：
@@ -8331,6 +8400,7 @@ gpgkey=https://download.docker.com/linux/centos/gpg
 4. **换国内镜像站后速度提升明显**：默认源在国外，国内云服务器拉几百 MB 经常几十 KB/s 甚至超时；换成国内镜像站相当于就近取件。
 
 ---
+
 
 ### 四、国内镜像源对照与替换方法
 
@@ -8443,6 +8513,7 @@ sudo docker run --rm hello-world
 
 ---
 
+
 ### 一、云服务器上的防火墙有两层
 
 防火墙 = **按预先定义的规则，决定哪些网络包可以进、可以出、可以转发**。判断依据通常是来源/目的 IP、协议（TCP/UDP/ICMP）、端口、方向（入站/出站）。
@@ -8481,6 +8552,7 @@ sudo docker run --rm hello-world
 > 补充：腾讯云**轻量应用服务器**控制台里的「防火墙」，作用等同于 CVM 的安全组，属于第 1 层，别和系统内的 ufw / firewalld 混淆。
 
 ---
+
 
 ### 二、ufw、firewalld、iptables、nftables、netfilter 的关系
 
@@ -8534,6 +8606,7 @@ sudo docker run --rm hello-world
 所以「`-p` 只是给系统内进程开口子，不会对外」这个理解**不成立**：它默认就是对外开放的。
 
 ---
+
 
 ### 四、为什么会「绕过」ufw / firewalld
 
@@ -8611,6 +8684,7 @@ nc -zv <服务器公网IP> 8080
 
 ---
 
+
 ### 六、腾讯云上的实际防线与做法
 
 各层对「Docker 发布端口」的拦截能力：
@@ -8674,6 +8748,7 @@ sudo iptables -I DOCKER-USER -i eth0 -p tcp -m conntrack --ctorigdstport 3306 --
 在 CentOS / RHEL 上，`firewall-cmd --reload` 可能让 Docker 写入的规则丢失，表现为容器突然访问不了外网或端口发布失效，**重载防火墙后执行一次 `sudo systemctl restart docker`** 即可恢复。
 
 ---
+
 
 ### 七、那句「只兼容 iptables-nft 和 iptables-legacy」是什么意思
 
@@ -8766,6 +8841,7 @@ docker pull docker.io/library/nginx:1.27
 
 ---
 
+
 ### 二、为什么「自建应用」绕不开公共仓库
 
 你自己写的代码可能只有几百 KB，但它跑起来还需要：语言运行时、系统库、CA 根证书、时区数据、shell 工具……这些加起来动辄几百 MB。没有 Docker Hub，你得自己从零准备这些东西。
@@ -8800,6 +8876,7 @@ ENTRYPOINT ["/server"]
 
 ---
 
+
 ### 三、为什么慢，以及四种解法
 
 慢的根源很简单：`docker.io` 的服务器在国外，`docker pull` 或 `docker build`（它的第一步也是 pull 基础镜像）要跨洋拉几百 MB，既慢又容易中断。
@@ -8826,6 +8903,7 @@ toomanyrequests: You have reached your pull rate limit.
 处理办法：CI 里 `docker login` 用只读账号，或者干脆把基础镜像同步进自己的仓库。
 
 ---
+
 
 ### 四、daemon.json 常用配置一览
 
@@ -8927,6 +9005,7 @@ docker push ccr.ccs.tencentyun.com/nucur/nucur:v1.0
 - 所以 CI 里要用凭据注入（Jenkins 的 `withCredentials`、GitLab 的 CI Variable），**不要把这份文件抄来抄去，更不要提交进 Git**。
 
 ---
+
 
 ### 四、真实流水线长什么样
 
@@ -9151,6 +9230,7 @@ Dockerfile 常用指令有哪些？哪些写法看着差不多、行为却完全
 
 ---
 
+
 ### 一、常用指令速查表
 
 | 指令 | 语法 | 作用 | 关键细节 |
@@ -9221,6 +9301,7 @@ CMD /app            # shell 格式，等价于 CMD ["/bin/sh","-c","/app"]
 
 ---
 
+
 ### 五、陷阱四：CMD 与 ENTRYPOINT 的四种组合
 
 | 写法 | `docker run img` | `docker run img foo bar` |
@@ -9275,6 +9356,7 @@ RUN /agenteam --check-config   # 校验配置格式
 > 记忆口诀：**`RUN` 是「装修时试通电」，`ENTRYPOINT` 是「交房后按开关」。**
 
 ---
+
 
 ### 六、陷阱五：EXPOSE 不等于开放端口
 
@@ -9522,6 +9604,7 @@ flowchart TD
 
 ---
 
+
 ### 二、层到底是什么
 
 | 问题 | 答案 |
@@ -9570,6 +9653,7 @@ RUN rm /tmp/secret.txt            # 层 2：只多了一个 .wh.secret.txt 标�
 密码类内容必须用最后一种。判断标准很简单：**只要这串字节曾经作为文件出现在某一层里，就当作已泄露。**
 
 ---
+
 
 ### 三、为什么后一层 `rm` 不会让镜像变小（用加法算一遍）
 
@@ -9842,6 +9926,7 @@ CMD ["./hello"]
 
 ---
 
+
 ### 二、两个 FROM：分别负责编译和运行
 
 ```dockerfile
@@ -9890,6 +9975,7 @@ CMD ["./hello"]
 
 ---
 
+
 ### 三、为什么多阶段不再「层累加」：`FROM` 是阶段边界
 
 这里有个必须澄清的点：前面《层与构建缓存》讲过「每条指令加一层，体积只增不减」，那为什么多阶段构建的两个 `FROM` 不算成「阶段一 + 阶段二」？
@@ -9922,6 +10008,7 @@ CMD ["./hello"]
 **一个额外的好消息**：若两个阶段用了**同一个基础镜像**，这个基础层在本地只存一份（层按 digest 内容寻址，相同即同一层），最终镜像的 SIZE 不会算两遍。反过来说，这也正是「最终阶段别用 `golang` 做基础镜像」的原因——即使只算一次，那 250MB 也还是进了最终产物。
 
 ---
+
 
 ### 四、被丢弃的阶段去哪了：build cache、泄密风险与分发边界
 
@@ -10140,6 +10227,7 @@ Dockerfile 里那几行 `--mount=type=cache` / `--mount=type=secret`、`-trimpat
 
 ---
 
+
 ### 二、`--mount=type=cache`：跨越构建的缓存池
 
 典型用法是两条 `RUN` 各挂一次：
@@ -10259,6 +10347,7 @@ key = 源文件内容 + 编译器版本 + 编译参数 + 依赖包的哈希
 
 ---
 
+
 ### 三、`--mount=type=secret`：凭证用完即焚
 
 国内构建或企业内网通常需要私有 Go 代理（带账号密码）——私有模块为什么必须有代理，见前文《19. Go 私有模块拉取：卡点、解决方案与 GOPRIVATE 配置》——而凭证写在哪里都危险：
@@ -10317,6 +10406,7 @@ docker build --secret id=goproxy,env=GOPROXY_SECRET -t agenteam:latest .
 > 注意 `$(cat ...)` 和 `"$(...)"` 的引号：代理地址里如果带 `&`、`@` 等字符，不加引号会被 shell 拆开。
 
 ---
+
 
 ### 四、`go build` 的四个瘦身/稳定参数
 
@@ -10424,6 +10514,7 @@ srv.Shutdown(ctx)   // 等在途请求处理完
 
 ---
 
+
 ### 七、完整示例：一个生产级 Go 服务 Dockerfile
 
 ```dockerfile
@@ -10486,6 +10577,7 @@ ENTRYPOINT ["/agenteam"]
 ### 问题
 
 详细介绍 Kubernetes（K8s）：它为什么会出现？解决了哪些问题？
+
 
 ### 解答
 
@@ -10630,6 +10722,7 @@ kubectl version --client
 
 ---
 
+
 ### 三、kind：在 Docker 里跑一个 K8s 集群
 
 **kind（Kubernetes in Docker）**：把每个 K8s 节点（包括控制面）塞进一个 Docker 容器里，在容器里跑 kubelet、containerd 和各个控制面组件。所以它的前置条件只有一个：**本机有一个能用的 Docker**（或 Podman）。
@@ -10773,6 +10866,7 @@ chronyc tracking
 
 ---
 
+
 ### 二、系统前置配置（所有节点）
 
 #### 1. 关闭 swap（强制）
@@ -10837,6 +10931,7 @@ sudo systemctl disable --now firewalld
 
 ---
 
+
 ### 三、安装与配置 containerd
 
 K8s 1.24 起移除了 dockershim，不再直接支持 Docker daemon；现在通过 **CRI 接口**对接运行时，最常用的是 containerd。
@@ -10875,6 +10970,7 @@ sudo crictl info | head          # crictl 需要单独装，见下方
 > `crictl` 是 CRI 的调试工具，`crictl ps` / `crictl images` 相当于容器版的 `ps` / `images`。装法：从 GitHub release 下载二进制放 `/usr/local/bin`。
 
 ---
+
 
 ### 四、安装 kubeadm、kubelet、kubectl
 
@@ -10967,6 +11063,7 @@ sudo kubeadm config images pull \
 
 ---
 
+
 ### 一、`kubeadm init`：一条命令初始化控制面
 
 ```bash
@@ -11000,6 +11097,7 @@ sudo kubeadm init \
 > 失败的 preflight 报错对照见下方「六、常见 init 报错」。
 
 ---
+
 
 ### 二、init 成功后：做三件事
 
@@ -11113,6 +11211,7 @@ kubectl run busybox --rm -it --image=busybox:1.36 -- sh
 
 ---
 
+
 ### 六、常见 init 报错
 
 | 报错 | 原因 | 处理 |
@@ -11147,6 +11246,7 @@ kubectl run busybox --rm -it --image=busybox:1.36 -- sh
 **核心结论**：`kubectl` 的所有行为都来自一份 **kubeconfig** 文件：它记录了 `cluster`（连哪个 API Server）、`user`（用什么凭证）、`context`（两者 + namespace 的组合）。权限控制靠 **RBAC**（谁能对哪些资源做什么动作）。日常隔离靠 **Namespace**。
 
 ---
+
 
 ### 一、kubeconfig 里有什么
 
@@ -11238,6 +11338,7 @@ kubectl get pods --all-namespaces -o wide
 
 ---
 
+
 ### 四、RBAC：给同事 / CI 最小权限
 
 RBAC 三要素：
@@ -11320,6 +11421,7 @@ kubectl config use-context ci-bot@mycluster --kubeconfig=ci-bot.kubeconfig
 > 生产环境别把 `admin.conf` 发给所有人：每人一个账号（OIDC/证书），CI 用 SA token，用完回收。没有账号体系的 kubeadm 集群可先按「一 SA 一 kubeconfig」过渡。
 
 ---
+
 
 ### 五、节点：标签、污点、调度开关
 
@@ -11421,6 +11523,7 @@ flowchart TD
 
 ---
 
+
 ### 二、Deployment：声明「跑几个副本、什么镜像」
 
 ```yaml
@@ -11492,6 +11595,7 @@ kubectl rollout restart deployment/web -n dev           # 原地重启（换配�
 
 ---
 
+
 ### 三、Service：给 Pod 一个稳定入口
 
 Pod 的 IP 会随重建变化，Service 给一组 Pod 一个**稳定的虚拟 IP + DNS 名**：
@@ -11534,6 +11638,7 @@ curl localhost:8080
 **集群内 DNS**：`web.dev.svc.cluster.local`（也接受短写 `web.dev` / `web`，同 namespace 下）。命名规则：`<service>.<namespace>.svc.cluster.local`。
 
 ---
+
 
 ### 四、Ingress：把 HTTP 暴露出去
 
@@ -11593,6 +11698,7 @@ curl -H "Host: web.example.com" http://localhost/
 > 本地 kind 想让 `localhost` 访问，需要建集群时把 80/443 映射到宿主机（见第 29 篇 `kind-multi.yaml` 的 `extraPortMappings`）。真实域名还要把 `web.example.com` 的 DNS 解析到入口 IP。
 
 ---
+
 
 ### 五、配置：ConfigMap 与 Secret
 
@@ -11659,6 +11765,7 @@ volumeMounts:
 
 ---
 
+
 ### 六、存储：Volume、PV、PVC、StorageClass
 
 | 概念 | 是什么 |
@@ -11708,6 +11815,7 @@ kubectl patch storageclass local-path -p '{"metadata":{"annotations":{"storagecl
 - **生产**：用云盘 CSI（云厂商自带）或 NFS/ceph 等。
 
 ---
+
 
 ### 七、把整套合到一个文件里
 
@@ -11785,6 +11893,7 @@ kubectl delete -f all-in-one.yaml
 **核心结论**：排查任何问题都遵循固定顺序：**看状态（`get`）→ 看事件（`describe`，Events 在最后）→ 看日志（`logs`）→ 进容器（`exec`）→ 还没头绪就上节点看 kubelet**。90% 的问题看 `describe` 底部的 Events 就能定位。
 
 ---
+
 
 ### 一、日常命令速查
 
@@ -11885,6 +11994,7 @@ chronyc tracking                         # 时间漂移过大（证书校验失�
 恢复后通常会自动变回 Ready；若挂起可 `sudo systemctl restart kubelet`。
 
 ---
+
 
 ### 五、Service / DNS / Ingress 不通怎么查
 
@@ -12054,6 +12164,7 @@ helm version
 
 ---
 
+
 ### 三、用现成的 Chart
 
 ```bash
@@ -12082,6 +12193,7 @@ helm uninstall ingress-nginx -n ingress-nginx
 > 常用 Chart 仓库：`ingress-nginx`、`cert-manager`（`https://charts.jetstack.io`）、`metrics-server`（`https://kubernetes-sigs.github.io/metrics-server/`）、`prometheus-community`（`https://prometheus-community.github.io/helm-charts`）。正式用之前 `helm show values <chart>` 看一眼可配项。
 
 ---
+
 
 ### 四、自己写一个 Chart
 
@@ -12272,6 +12384,7 @@ export PS1="[\u@\h \W]\$ "
 
 如何在 Linux 系统中查看和修改主机名？
 
+
 ### 解答
 
 #### 查看主机名
@@ -12400,6 +12513,7 @@ sudo vim /etc/sysconfig/network
 
 利用 `sudo hostnamectl set-hostname new-hostname` 更改服务器名称的本质是修改 `/etc/hostname` 文件么？
 
+
 ### 解答
 
 是的，但不完全准确。`sudo hostnamectl set-hostname new-hostname` 的本质**不仅仅是**修改 `/etc/hostname` 文件，它做的事情更多。
@@ -12468,6 +12582,7 @@ hostnamectl status
 ### 问题
 
 为什么终端工具连接云服务器后，输入命令的地方显示 `bash-5.2$` 这种格式？
+
 
 ### 解答
 
@@ -12592,6 +12707,7 @@ source ~/.bashrc
 ### 问题
 
 拿到一台新的云服务器后，如何查看这台服务器的基本信息？
+
 
 ### 解答
 
@@ -12821,6 +12937,7 @@ chmod +x system_info.sh
 ### 问题
 
 在拿到一台新的云服务器时，要做哪些必要的基础配置？
+
 
 ### 解答
 
@@ -13152,6 +13269,7 @@ sudo fail2ban-client status
 ### 问题
 
 SSH 免密登录是如何工作的？请用生动且直观的例子来解释其原理。
+
 
 ### 解答
 
@@ -13534,6 +13652,7 @@ sudo systemctl restart sshd
 ### 问题
 
 什么是防火墙？服务器上开启和关闭防火墙的目的和作用是什么？
+
 
 ### 解答
 
@@ -14008,6 +14127,7 @@ sudo ufw reset
 
 如何在 CentOS 8 上安装、初始化并配置 PostgreSQL，使其支持远程连接？
 
+
 ### 解答
 
 #### 一、安装 PostgreSQL
@@ -14224,6 +14344,7 @@ ls /usr/pgsql-16/include/server/
 > **结论：** `postgresql16-devel` 包在 CentOS 8 上因依赖问题无法安装，但头文件已随 `postgresql16-server` 一并安装，编译 pgvector 不受影响。
 
 ---
+
 
 ### 三、编译安装 pgvector
 
@@ -14445,6 +14566,7 @@ Mem:           16G    8.2G   1.1G     0.5G       6.7G        7.2G
 - `r/s`、`w/s`：每秒读写次数（IOPS）
 
 ---
+
 
 ### 五、网络使用情况
 
@@ -14742,6 +14864,7 @@ sudo vim /etc/systemd/system/mildlab.service
 
 ---
 
+
 ### 二、unit 文件各字段详解
 
 典型模板：
@@ -14903,6 +15026,7 @@ WantedBy=multi-user.target
 
 ---
 
+
 ### 三、开机自启、启动、重启、关闭命令
 
 #### 3.1 修改 unit 后必做的一步 ⭐
@@ -14967,6 +15091,7 @@ journalctl -u mildlab -f
 ```
 
 ---
+
 
 ### 四、生产补充建议 ✨
 
@@ -15050,6 +15175,7 @@ sudo systemctl reset-failed
 ```
 
 ---
+
 
 ### 五、增强版模板（生产推荐）
 
@@ -15200,6 +15326,7 @@ os.RemoveAll(cfg.WorkDir) // 若 WorkDir 因配置错误变成 "/"
 CVE-2022-0847（Dirty Pipe）允许容器内任意用户改写只读文件——**容器内 root** 可改写宿主机 SUID 二进制实现提权；**容器内非 root** 影响则小得多。
 
 ---
+
 
 ### 五、正确做法（结合 systemd 落地）
 
@@ -15452,6 +15579,7 @@ getent group wheel               # CentOS/RHEL：wheel 组成员
 sudo 权限的来源有两种主途径：**组授权**（如 `wheel` / `sudo` 组）和**直接写入 sudoers**（`/etc/sudoers` 或 `/etc/sudoers.d/*`）。因此无论是查看还是回收，都要先**定位权限来源**，再对症下药。
 
 ---
+
 
 ### 一、🔍 查看用户是否拥有 sudo 权限
 
@@ -15743,6 +15871,7 @@ User yan may run the following commands on <host>:
 
 ---
 
+
 ### 三、🛠️ 方法二：在 sudoers 中直接写规则（自定义）
 
 适用于两种场景：没有默认管理组；或需要**只授予特定命令**而非全部。
@@ -15922,6 +16051,7 @@ sudo -l -U yan
 
 ---
 
+
 ### 二、📊 整体使用情况：`df` 家族
 
 #### 1）最常用的一条：查看所有已挂载文件系统
@@ -15968,6 +16098,7 @@ sudo parted -l              # GPT 分区场景推荐
 ```
 
 ---
+
 
 ### 三、📁 指定目录的使用情况：`du` 家族
 
@@ -16029,6 +16160,7 @@ ncdu -x /                   # -x：不跨文件系统，避免扫到 /proc、/mn
 > `ncdu` 相当于**终端版的 WinDirStat / DaisyDisk**，是排查磁盘问题的效率工具。
 
 ---
+
 
 ### 四、🔍 查找大文件与异常文件
 
@@ -16116,6 +16248,7 @@ sudo iotop -oPa             # 按进程看 IO（-o 只看活跃，-P 按进程�
 ```
 
 ---
+
 
 ### 六、🧯 一套「磁盘写满」应急排查 SOP
 
@@ -16226,6 +16359,7 @@ df -h
 
 ---
 
+
 ### 二、📊 整体内存使用情况：`free` 家族
 
 #### 1）最常用的一条：`free -h`
@@ -16276,6 +16410,7 @@ cat /proc/meminfo | head -20
 - `Slab` / `SReclaimable` / `SUnreclaim`：内核对象缓存（**内核内存泄漏时会异常增长**）
 
 ---
+
 
 ### 三、🔬 按进程查看内存占用：`top` / `ps` / `pmap`
 
@@ -16339,6 +16474,7 @@ grep -E 'Vm|Rss' /proc/<PID>/status
 
 ---
 
+
 ### 四、💾 交换分区（Swap）相关
 
 #### 1）查看 swap 使用情况
@@ -16381,6 +16517,7 @@ sudo sysctl -p
 > 数据库/内存敏感型服务通常建议调到 `1~10`，让内核**尽量不换出**。
 
 ---
+
 
 ### 五、💥 OOM 事件复盘（进程被莫名其妙杀掉时必查）
 
@@ -16504,6 +16641,7 @@ free -h
 
 ---
 
+
 ### 八、📌 命令速查表（背下来这一张就够用）
 
 | 需求 | 命令 |
@@ -16528,6 +16666,7 @@ free -h
 | 强制释放 page cache | `echo 3 > /proc/sys/vm/drop_caches`（谨慎） |
 
 ---
+
 
 ### 九、⚠️ 常见坑与经验
 
@@ -16562,6 +16701,7 @@ free -h
 2. 向该目录上传新文件报 **permission denied**。
 
 而文件本身的权限是 `644`（owner 可读写），目录也有 `rw-`，为什么还是不行？
+
 
 ### 解答
 
@@ -16665,6 +16805,7 @@ chmod 750 /opt/nucur/uploads
 <a id="21-systemd-服务启动失败-status226namespace-readwritepaths-指向的目录不存在"></a>
 
 ## 21. systemd 服务启动失败 status=226/NAMESPACE ReadWritePaths 指向的目录不存在
+
 
 ### 现象
 
@@ -16851,6 +16992,7 @@ sudo lsof -w | grep -E "(REG|DIR)" | sort -k7 -rn | head -20
 列出当前进程打开的大文件，按大小排序。如果某个文件正在被写入且持续增长，会在这里显示。
 
 ---
+
 
 ### 三、⚠️ 检查已删除但未释放空间的文件（最常见陷阱）
 
@@ -17110,6 +17252,7 @@ sudo 命令
 
 ---
 
+
 ### 三、find —— 文件搜索
 
 ```bash
@@ -17149,6 +17292,7 @@ find /tmp -type f -mtime +30 -delete
 - `2>/dev/null`：把标准错误输出（stderr，文件描述符 2）重定向到 `/dev/null`（黑洞设备），即**丢弃所有报错信息**
 
 ---
+
 
 ### 四、lsof —— 列出进程打开的文件
 
@@ -17202,6 +17346,7 @@ sudo lsof -p 12345
 ```
 
 ---
+
 
 ### 五、grep —— 文本过滤
 
@@ -17367,6 +17512,7 @@ tail -n +100 /var/log/app.log
 > 直接 `head -10` 拿到的只是 lsof 默认输出的前 10 行，包含各种不相关的信息（网络连接、管道等），**不能用于排查磁盘问题**。必须搭配 `grep` 过滤 + `sort` 排序才能得到有意义的结论。
 
 ---
+
 
 ### 九、两个复合命令完整拆解
 
@@ -17550,6 +17696,7 @@ LISTEN  0       128     0.0.0.0:22           0.0.0.0:*           users:(("sshd",
 ### 问题
 
 `sudo tee` 命令的作用是什么？
+
 
 ### 解答
 
@@ -17823,6 +17970,7 @@ sudo apt install postgresql postgresql-client
 
 ---
 
+
 ### 三、🔍 MySQL 为什么在 `/usr/local/`
 
 MySQL 有多种装法，只有**官方 Generic tarball（`mysql-x.y.z-linux-glibc2.x-x86_64.tar.gz`）**才会默认落在 `/usr/local/`：
@@ -17940,6 +18088,7 @@ Debian/Ubuntu 系用 `dpkg -S <path>`。
 
 ---
 
+
 ### 一、主流系统对照表
 
 | 操作系统 | 包管理器 | 安装命令 | 源配置位置 |
@@ -17956,6 +18105,7 @@ Debian/Ubuntu 系用 `dpkg -S <path>`。
 > Alpine 值得单独记一下：它是最常见的容器基础镜像之一（`FROM alpine`）。进了这种容器要装东西，用的是 `apk add`，敲 `yum` / `apt` 都会 `command not found`。
 
 ---
+
 
 ### 二、三组最容易搞混的关系
 
@@ -18170,6 +18320,7 @@ docker rm -f t t2
 > 两条推论：**macOS 的系统卷是封死的（SIP + SSV），所以「升级系统组件」没有逐包命令，只有 `softwareupdate` 整卷换快照**；**容器是 Linux 内核的「隔间服务」，XNU 内核没有这套能力，所以 Mac 上必须先虚拟出一台 Linux——`docker` 命令本身只是客户端，真正的容器是那台虚拟机里的普通进程。**
 
 ---
+
 
 ### 三、怎么快速判断一台机器该用哪个
 
@@ -18445,6 +18596,7 @@ MongoDB 是一个开源的、**面向文档**的 NoSQL 数据库，是最流行�
 
 <a id="2-安装-mongodb-后如果要为一个指定应用-app-创建特定的数据库-appdb-和特定用户-app-account-的步骤"></a>
 
+
 ## 2. 安装 MongoDB 后，如果要为一个指定应用 app 创建特定的数据库 appdb 和特定用户 app-account 的步骤
 
 MongoDB 有一个强制顺序：一旦开启了访问控制（auth），任何后续的用户/库操作都必须先有管理员身份认证，所以顺序不能反过来。第一件事是：
@@ -18539,6 +18691,7 @@ db.createCollection("users")
 # 删除集合
 db.users.drop()
 ```
+
 
 ### 文档 CRUD
 
@@ -18759,6 +18912,7 @@ sh.status()
 ---
 
 <a id="4-postgresql-常用命令速查"></a>
+
 
 ## 4. PostgreSQL 常用命令速查
 
@@ -19078,6 +19232,7 @@ SELECT version();
 
 ---
 
+
 ### 二、核心概念
 
 #### 1. Topic：消息的「分类标签」
@@ -19313,6 +19468,7 @@ Kafka 的故障切换**只从 ISR 里选新 Leader**。Follower 保持在 ISR �
 
 ---
 
+
 ### 六、三个配置逐个讲：replication.factor、min.insync.replicas、acks
 
 三者经常一起出现，但**作用在不同层**：前两个是 Topic / Broker 侧配置，第三个是 Producer 侧配置。
@@ -19470,6 +19626,7 @@ nano compose.yaml          # 或 vim compose.yaml / code .
 
 ---
 
+
 ### 三、compose.yaml 内容与关键点
 
 ```yaml
@@ -19549,6 +19706,7 @@ docker exec -it local-kafka /opt/kafka/bin/kafka-topics.sh \
 > 容易踩的点：在宿主机上直接敲 `kafka-topics.sh` 会报「找不到命令」，因为脚本在容器里。`docker exec` 的作用就是「借容器的手」去跑它。
 
 ---
+
 
 ### 六、查看 Topic 元数据：`--describe` 输出逐字段解释
 
@@ -19630,6 +19788,7 @@ This is my second event
 
 ---
 
+
 ### 八、消费消息：从「最新位置」开始 vs 重放
 
 #### 1. 第一次消费：不加 `--from-beginning`
@@ -19680,6 +19839,7 @@ This is a live event
 | 不加参数 | 实时追新 |
 
 ---
+
 
 ### 九、验证 Consumer Group 的组内互斥（可选但推荐）
 
@@ -19808,6 +19968,7 @@ docker exec -it local-kafka /opt/kafka/bin/kafka-console-consumer.sh \
 
 ---
 
+
 ### 三、如何验证「确实是两个不同的 Group」
 
 **列出所有 Group：**
@@ -19871,6 +20032,7 @@ demo-group  quickstart-events  0          5               5               0    c
 
 ---
 
+
 ### 五、组内多个消费者不是「抢消息」，而是「分区归属」
 
 「消费者 a 先取数，b 就拿不到」这个担忧，背后是「多个消费者从同一个队列里**抢**消息」的模型（RabbitMQ 的竞争消费就是这样）。**Kafka 组内不是这个模型。**
@@ -19918,6 +20080,7 @@ Group B: console-consumer-随机   → 也读 Partition 0，读另一份全量
 
 ---
 
+
 ### 六、Offset 是 Group 级的，不是消费者实例级的
 
 消费进度（Offset）记录在 **`<Group, Partition>`** 这个组合上（实际存放在 Kafka 内部的 `__consumer_offsets` Topic 里），不是记在某个消费者实例上。这意味着：
@@ -19940,6 +20103,7 @@ Group B: console-consumer-随机   → 也读 Partition 0，读另一份全量
 | a 挂了 b 能接手吗？ | 能。rebalance 后分区转给 b，b 从 Group 的 Offset 继续，可能重复，但不会丢（前提是 a 提交过 Offset） |
 
 ---
+
 
 ### 七、削峰怎么配：Partition 与 Group 的正确用法
 
@@ -19978,12 +20142,13 @@ Group B 订阅 Topic → B 也拿到两个分区的全量消息
 - 只有一套消费逻辑、单个消费者处理得过来：够，不必设多个 Partition。
 - 要削峰，说明单消费者扛不住：需要同组多消费者并行，前提是 **Partition 数足够**。
 
-两点设计注意：
+两点设计注意（顺序性问题见《消息队列相关 #7》，消费者数超过分区数、重平衡见《#8》）：
 
 - **Partition 数通常只能增、不能减。**
 - **增加 Partition 会改变按 Key 的路由**（Key 的哈希对分区数取模），可能破坏「同一个 Key 的消息按顺序处理」的语义。所以设计时会预留一些分区数，但也不是越多越好。
 
 ---
+
 
 ### 八、正确的实验做法
 
@@ -20130,6 +20295,7 @@ go get github.com/segmentio/kafka-go
 
 ---
 
+
 ### 三、消费者程序
 
 `consumer/main.go`：
@@ -20183,6 +20349,7 @@ func main() {
 
 ---
 
+
 ### 四、生产者程序
 
 `producer/main.go`：
@@ -20234,6 +20401,7 @@ func main() {
 
 ---
 
+
 ### 五、运行与观察
 
 **终端 A：先启动消费者**
@@ -20280,6 +20448,7 @@ partition=0 offset=5 key= value=hello from Go producer
 
 ---
 
+
 ### 六、用代码验证 Offset 与 Group 的行为
 
 **1. 关掉消费者再重开：Offset 续读**
@@ -20312,6 +20481,7 @@ docker exec -it local-kafka /opt/kafka/bin/kafka-consumer-groups.sh \
 > 想让 Go 消费者像命令行那样只读新消息，设置 `StartOffset: kafka.LastOffset`（只对「还没有已提交 Offset 的新 Group」生效）。
 
 ---
+
 
 ### 七、进阶：带 Key 发送，观察同一个 Key 进同一个分区
 
@@ -20383,6 +20553,440 @@ func main() {
 ### 九、一句话总结
 
 > **跑通顺序：Kafka 容器 running → 建 Go 模块、写 `producer/` 和 `consumer/` → 终端 A 先起消费者（阻塞等消息）→ 终端 B 再发消息（发完退出）→ 终端 A 打印 `partition / offset / value`。** 消费者靠 `GroupID` 记录进度，重启接着读，换 Group 从头读；生产者用 `kafka-go` 时记得显式设置 `RequiredAcks` 和（需要按 Key 路由时的）`Balancer`，两者默认都不是你以为的值。
+
+---
+
+<a id="7-kafka-消息顺序性以工单状态流转为例的乱序来源与三层保障"></a>
+
+## 7. Kafka 消息顺序性：以工单状态流转为例的乱序来源与三层保障
+
+### 问题
+
+1. 工单系统用 Kafka 削峰，Topic `ticket` 设了 3 个 Partition、1 个 Consumer Group 消费，会不会出现某个工单状态错乱（Kafka 乱序）？
+2. 如果「乱序是默认行为」，是不是说 3 个 Partition 的配置不合理，应该改成 1 个 Partition？可是 1 个 Partition 吞吐会下降。
+
+### 解答
+
+**核心结论**：
+
+- **会乱序，但根源不是「3 个 Partition」，而是没有把「同一个工单」的消息固定到同一个 Partition。** Kafka 只保证**单个 Partition 内**有序，不保证跨 Partition 的全局有序。
+- **工单系统不需要全局有序，只需要「同一个工单内部有序」**。工单 A 和工单 B 谁先谁后无所谓，但工单 A 自己的「创建 → 支付 → 发货」不能乱。所以**保留 3 个 Partition，不要改成 1 个**。
+- 做法是**三层保障**：① 生产端用 `ticketId` 作 Key 路由 → ② 生产端保证写入顺序（幂等 / 串行发送）→ ③ 消费端同一工单串行处理，并用业务状态机兜底。
+- 乱序在分布式系统里是常态，前两层只能降低概率，**最后一层业务状态机才是真正的防线**。
+
+---
+
+### 一、全局有序 vs 单工单有序
+
+| 需求 | 方案 | 吞吐 |
+|------|------|------|
+| 整个 Topic **全局**严格有序 | 只能 1 个 Partition | 差，生产和消费都无法并行 |
+| **同一个工单**的状态有序 | 多 Partition + `ticketId` 作 Key | 好，不同工单可并行 |
+
+工单场景要的是第二种。**削峰的本质是消费端要并行追赶堆积**，1 个 Partition 意味着同一时刻只有一个消费者能读，并行度被锁死（见《消息队列相关 #5》第七节），所以更不能改成 1 个。
+
+---
+
+### 二、乱序可能出现在哪四个环节
+
+| 环节 | 现象 | 说明 |
+|------|------|------|
+| ① **跨 Partition 无序** | 同一工单的「已支付」「已发货」被路由到不同 Partition，消费者可能先读到「已发货」 | 最根本的原因。没带 Key 或 Key 不稳定时必然发生 |
+| ② **生产端重试导致「后发先至」** | 第 1 条发送失败进入重试，第 2 条先写成功，Partition 里的顺序变成「第 2 条在前」 | 即使同一工单都进了同一个 Partition，也会发生，很隐蔽 |
+| ③ **消费端并发处理** | Kafka 按序交给了消费者，但消费者内部用多线程异步处理同一工单的消息，完成顺序被打乱 | 乱序是消费者自己造成的 |
+| ④ **重平衡期间的重复 / 延迟** | Partition 在消费者之间迁移，旧消费者未提交的消息被新消费者重新处理 | 表现为重复消费，间接造成状态异常 |
+
+---
+
+
+### 三、三层保障
+
+#### 第一层：用 `ticketId` 作 Key，把同一工单「锁」进同一个 Partition
+
+生产端发送时，以 `ticketId` 作为消息 Key。同一个 Key 经过哈希永远落到同一个 Partition，这样同一工单的所有状态变更在物理上就在同一个 Partition 内，由 Kafka 保证有序；不同工单分散在 3 个 Partition，消费端可以并行，吞吐不受影响。
+
+**Go（`kafka-go`）写法：**
+
+```go
+// 全局复用一个 Writer，不要每发一条消息就新建一个
+var writer = &kafka.Writer{
+	Addr:         kafka.TCP("localhost:9092"),
+	Topic:        "ticket",
+	Balancer:     &kafka.Hash{}, // 分区策略：对「每条消息的 Key」做哈希。它不认识 ticketId，只认 Key
+	RequiredAcks: kafka.RequireAll,
+}
+
+func sendTicketEvent(ctx context.Context, ticketId string, eventJSON []byte) error {
+	return writer.WriteMessages(ctx, kafka.Message{
+		Key:   []byte(ticketId), // 关键在这里：把工单号放进 Key，Balancer 才有东西可哈希
+		Value: eventJSON,
+	})
+}
+```
+
+**`Writer` 怎么知道要按 `ticketId` 路由？它并不知道。** 路由靠两步配合，各管一半：
+
+| 位置 | 谁负责 | 做什么 |
+|------|------|------|
+| `Writer` 里的 `Balancer: &kafka.Hash{}` | 分区**规则** | 通用规则：「拿消息的 `Key` 做哈希，对分区数取模」。它不关心 `Key` 是工单号、用户号还是别的 |
+| 每条消息里的 `Key: []byte(ticketId)` | 分区**依据** | 由**调用方**每发一条消息时指定：这条消息「按什么分」 |
+
+发送时 `Writer` 实际执行的就是（见 `kafka-go` 源码）：
+
+```
+partition = FNV-1a( msg.Key ) % 分区数
+```
+
+所以：
+
+- **「按工单号路由」是写在 `Key` 里的，不是写在 `Balancer` 上的。** 把 `Key` 换成用户 ID，同一个 `Writer` 就变成按用户路由，`Balancer` 一行都不用改。
+- **`Writer` 是全局共用的，但 `Key` 是每条消息各自带的**，所以同一个 `Writer` 可以发送多个工单的消息，每个工单按自己的 `ticketId` 落到固定的分区。
+- **不带 `Key`（`Key` 为空）时**，`Hash` 会退化为轮询，**不会报错**，消息会散落到不同分区。所以一旦漏写 `Key: ...`，同一个工单的顺序保证就悄悄失效了，排查乱序时要先检查这一点。
+
+其余要点：
+
+- **必须显式写 `Balancer: &kafka.Hash{}`**：`kafka-go` 的 `Writer` 默认是**轮询**，不会按 Key 哈希，否则「带了 Key 却散落在不同 Partition」（见《#6》第七节）。
+- **`Writer` 要全局复用**：它内部维护连接和批量缓冲，每发一条消息就新建、关闭一个，既慢又会丢掉批量的好处。程序退出时再 `Close()`。
+- 同一个工单的多条状态消息，**要在同一个 goroutine 里按顺序同步发送**（`Async: false`，默认），并检查返回的 `error`；不要为同一个工单并发调用多次 `WriteMessages`，否则发送顺序本身就不确定。
+
+**对照：Java 客户端**，带 Key 时默认分区器自动对 Key 哈希，不需要额外配置：
+
+```java
+producer.send(new ProducerRecord<>("ticket", ticketId, eventJson));
+```
+
+> 两个客户端的哈希算法不同（Go 的 `Hash` 是 FNV-1a，Java 是 murmur2），**混用时同一个 Key 不一定进同一个 Partition**，同一个 Topic 的生产者要统一语言或统一分区策略。
+
+另外，**增加 Partition 数会改变 Key 的路由**（哈希对分区数取模），同一个工单后续消息可能进入新 Partition，与历史消息之间失去顺序保证。所以 Partition 数要在设计时预留，不要频繁扩容。
+
+#### 第二层：生产端保证 Partition 内的写入顺序
+
+针对「重试导致后发先至」，有两种做法：
+
+| 做法 | 说明 |
+|------|------|
+| **开启幂等生产者** `enable.idempotence=true`（需配合 `acks=all`） | Broker 为每个生产者维护序列号，自动拦截并纠正重试造成的乱序写入，同时去重。Java 客户端 3.0 起默认开启，是当前推荐方式 |
+| `max.in.flight.requests.per.connection=1`（不支持幂等的旧版本） | 强制每个连接同时只有一个请求在途，串行等待确认，代价是吞吐下降 |
+
+> **Go 客户端（`kafka-go`）不支持幂等生产者**，我核对过 v0.4.51 的源码，没有对应能力。它的实际情况是：
+>
+> - 同一个 `Writer` 对**同一个 Partition 一次只发送一个批次**，所以不存在「多个批次并发在途导致重排」的问题。
+> - 但**失败时会整批重试**（`MaxAttempts` 默认 10 次），网络超时但 Broker 其实已写入时，重试会造成**重复消息**，而且没有序列号去重。
+> - 建议：用同步写（`Async: false`）、`RequiredAcks: kafka.RequireAll`，并且**消费端必须按幂等设计**，不要依赖生产端不重复。
+
+#### 第三层：消费端同一工单串行处理 + 业务状态机兜底
+
+**1. 同一工单串行处理**
+
+- 消费组里每个消费者负责一部分 Partition，同一个工单只会进同一个 Partition、被同一个消费者处理，天然串行。
+- 但如果消费者**内部用线程池或 goroutine 并发处理**，必须保证同一个 `ticketId` 的消息串行（例如按 `ticketId` 哈希分配到固定的 worker），否则消费端自己会把顺序打乱。
+
+**2. 数据库状态机校验（最终防线）**
+
+```sql
+-- 条件更新：只有当前状态符合预期才更新，拒绝逆向或重复流转
+UPDATE ticket SET status = ?, version = version + 1
+WHERE id = ? AND status = ?;
+-- 受影响行数为 0 → 说明状态不匹配，按乱序 / 重复处理
+```
+
+- 消息体里携带**业务时间戳或递增版本号**，遇到比当前记录旧的消息，直接丢弃并记录告警日志。
+- 状态机是**单向**的，不允许状态逆向回退。
+
+> 补充：对「状态落后于当前」的消息可以直接丢弃，但如果消息是**跳跃到后续状态**（例如还没收到「已支付」就先收到「已发货」），不能简单丢弃，应当**延后重试或放入重试队列**，等前置状态到达后再处理。具体策略取决于业务。
+
+---
+
+### 四、需要先排查的一件事
+
+「3 个 Partition 导致乱序」往往是一个误判，应该先确认**生产端到底有没有用 `ticketId` 做 Key**：
+
+| 现状 | 结论 |
+|------|------|
+| 没指定 Key（轮询 / 随机分区） | 同一工单的消息会散到 3 个 Partition，必然乱序。**修复方式是加 Key，不是改成 1 个 Partition** |
+| 已经用 `ticketId` 做 Key | 跨 Partition 的乱序对同一工单已不存在，只剩下生产端重试和消费端并发两个点 |
+
+---
+
+### 五、一句话总结
+
+> **Kafka 只保证单个 Partition 内有序；工单场景只需要「单个工单内有序」，不需要全局有序，所以保留多 Partition。** 用 `ticketId` 作 Key 把同一工单固定到一个 Partition，生产端靠幂等（或串行发送）保证写入顺序，消费端同一工单串行处理，最后用数据库状态机兜底。这样既保住了削峰的并行度，又把乱序的影响限制在最小范围内。
+
+---
+
+<a id="8-kafka-消费者数与分区数的关系重平衡的触发条件分配策略与协议"></a>
+
+## 8. Kafka 消费者数与分区数的关系、重平衡的触发条件、分配策略与协议
+
+### 问题
+
+1. Topic 设了 3 个 Partition，服务部署了 5 台实例，是不是只有 3 台在真正消费，另外 2 台在空转？消费者并发启动时会不会出现「饥饿」？
+2. 什么是「重平衡（Rebalance）」？什么会触发它？分配策略（Range、RoundRobin、Sticky、CooperativeSticky）和重平衡协议（Eager、Cooperative）分别是什么，该怎么选？
+3. 在某个实例里多开一个消费者线程，而 Partition 已经被原有消费者占满，这个新线程是不是只会白白触发一次重平衡、在 Eager 协议下还白白拖低吞吐？它会不会抢走原消费者的分区？
+4. 重平衡之后，是「重新选一遍消费者」，还是倾向于保留原来对接 Partition 的那个消费者？新消费者接手后，是从 Partition 的队头开始读吗？
+
+### 解答
+
+**核心结论**：
+
+- **一个 Partition 在同一时刻只能被同组内一个消费者消费**，所以**消费者总数超过 Partition 数时，多出来的消费者拿不到分区，空转**，这叫结构性闲置。Partition 数是同组并行度的上限。
+- 要区分「实例」和「消费者」：**消费者总数 = 实例数 × 每个实例内的消费者线程数**。
+- 「饥饿」有两种：**结构性闲置**（消费者数 > Partition 数，永久）和**分配性倾斜**（消费者数 ≤ Partition 数，但分区除不尽或分配策略造成不均，通常由策略决定）。
+- **重平衡 = 消费者组内部 Partition 所有权的「重新洗牌」**：**分配策略**决定「怎么分」，**重平衡协议**决定「分之前要不要先全部交出来」。
+- **新增一个消费者，哪怕它最终拿不到分区，也会触发一次重平衡**；Eager 协议下这是一次全组停摆，Cooperative 下基本不影响已有消费者。而且**「新来的一定是闲置的那个」并不成立**：谁闲置取决于成员 ID 的排序，不取决于加入先后，新线程完全可能拿走原消费者的分区。
+- **是否保留原分配取决于分配策略**：Range / RoundRobin 每次按当前成员重新计算，不保留；Sticky / CooperativeSticky 以「均衡优先、其次尽量保留」为目标。**「分配结果保留」不等于「运行不中断」**，后者只有 Cooperative 协议才能做到。
+- **接手 Partition 的消费者从该 Group 已提交的 Offset 开始读**，既不是 Partition 的队头，也不是最新位置；没来得及提交的消息会被重读，所以消费逻辑必须幂等。
+- 生产环境推荐用支持**增量（Cooperative）重平衡**的策略，并用**静态成员资格**减少滚动发布时的无谓重平衡。
+
+---
+
+### 一、5 台实例、3 个 Partition：稳定后只有 3 个消费者在消费
+
+**你的理解是对的**，但要把「实例」和「消费者」拆开：
+
+| 部署方式 | 消费者总数 | 稳定后的状态 |
+|------|------|------|
+| 5 台实例，每台 1 个消费者 | 5 | 3 个分到 Partition 各消费 1 个，**2 个空转** |
+| 5 台实例，每台 2 个消费者线程 | 10 | 只有 3 个线程分到 Partition，**7 个线程空转**。而且这 3 个线程可能集中在 2 台甚至 1 台实例上，不一定是「3 台实例在消费」 |
+
+- 空转的消费者**仍然在组里**：会发心跳、参与重平衡，只是不拉取消息。
+- 空转的消费者是**热备**：持有 Partition 的实例宕机时，重平衡会把释放出来的 Partition 交给闲置者接管。所以多部署实例对**可用性**有意义，对**吞吐**没有贡献。
+- Partition 的归属不是永久固定的，重平衡后「哪 3 个消费者拿到分区」会变化，但总数始终是 3。
+
+**实践建议**：消费者总数（实例数 × 每实例线程数）≤ Partition 数；既要高可用又不想浪费，就部署与 Partition 数相同的实例数，每个实例 1 个消费者，多出来的明确是「备胎」。
+
+---
+
+### 二、两种「饥饿」：结构性闲置 vs 分配性倾斜
+
+| 类型 | 触发条件 | 表现 | 是否永久 |
+|------|------|------|------|
+| **结构性闲置** | 消费者数 > Partition 数 | 多出来的消费者永远拿不到分区 | 是，直到 Partition 增加或消费者减少 |
+| **分配性倾斜** | 消费者数 ≤ Partition 数，但分区数除不尽，或策略分配不均 | 部分消费者拿到的分区明显少于别人 | 取决于策略，稳定后可能依然存在 |
+
+例如 **Range 策略**下，3 个 Partition、2 个消费者，**稳定后固定是「2 个 + 1 个」**，拿 1 个的吞吐天然只有另一个的一半。这是因为 3 不能被 2 整除，**不是启动先后造成的**。
+
+#### 「并发启动」会加剧倾斜吗
+
+常见的说法是「并发启动时，先完成握手的消费者先拿到大头，后启动的长期饥饿」，这个说法并不准确：
+
+- 消费者加入或离开，都会触发一次重平衡，**最终的分配结果只取决于「当前组内有哪些成员 + 分配策略」，与谁先启动无关**（Range 按成员 ID 排序后切段）。
+- **启动先后只造成「过渡期」的暂时不均**：先到的消费者可能先拿到较多分区，随后新成员加入触发的下一轮重平衡会把它们重新分好。
+- Broker 为了避免新组启动时反复重平衡，会等待一小段时间再做第一轮分配（`group.initial.rebalance.delay.ms`，默认 3 秒；本篇 compose 里设成了 0，所以本地实验会立刻分配）。
+- 所以并发启动的主要问题是**多次重平衡的抖动**，不是「长期饥饿」。「错峰启动」只是减少抖动，不是必须，更有效的做法是下文的静态成员资格和增量重平衡。
+
+---
+
+### 三、什么是重平衡：什么会触发
+
+**重平衡（Rebalance）= 消费者组内部 Partition 所有权的重新分配。** 触发条件：
+
+| 触发条件 | 说明 |
+|------|------|
+| 组内有新消费者加入 | 扩容、部署新实例 |
+| 组内有消费者离开 | 缩容、实例宕机、进程被杀 |
+| 心跳超时被踢出组 | 超过 `session.timeout.ms` 没有心跳 |
+| 处理超时被踢出组 | 两次 `poll` 的间隔超过 `max.poll.interval.ms`（消费逻辑太慢） |
+| 订阅的 Topic 的 Partition 数变化 | 扩分区 |
+
+> **注意第一行**：只要新消费者发出了加入请求，组内成员列表就变了，协调者**不会预判**「它最终能不能分到分区」，一样会触发一次完整的重平衡（见本篇第六节）。
+
+重平衡是自动的，**无法禁止**，但可以通过**静态成员资格**（给每个消费者配固定的 `group.instance.id`）减少滚动重启时的无谓重平衡：实例重启后在 `session.timeout.ms` 内回来，会被认为是同一个成员，直接拿回原来的 Partition，不触发重平衡。
+
+---
+
+
+### 四、分配策略：怎么分
+
+| 策略 | 核心逻辑 | 优点 | 缺点 |
+|------|------|------|------|
+| **RangeAssignor** | 每个 Topic 独立，按 Partition 编号切成连续段，靠前的消费者多拿「余数」 | 简单、稳定 | 订阅多个 Topic 时，每个 Topic 的「余数」都给同一批消费者，可能严重倾斜 |
+| **RoundRobinAssignor** | 把所有 Topic 的 Partition 拉平后轮询分配，全局更均衡 | 跨 Topic 更均匀 | 每次重平衡可能有大量 Partition 迁移 |
+| **StickyAssignor** | 优先保留原有分配，只调整必须移动的分区 | 迁移最少、开销小 | 仍是 Eager 协议 |
+| **CooperativeStickyAssignor** | 在 Sticky 基础上配合 Cooperative 协议，增量式重平衡 | 停顿最小，生产推荐 | 需要客户端支持 |
+
+#### 重平衡后，是重新选消费者，还是保留原来的
+
+| 策略 | 是否倾向保留原分配 | 说明 |
+|------|------|------|
+| RangeAssignor | **否** | 每次根据**当前成员列表和分区列表**重新计算一套方案，不参考旧分配 |
+| RoundRobinAssignor | **否** | 同上，成员一变，几乎每个分区的归属都可能改变 |
+| StickyAssignor | **是** | 两个目标：**首要是尽量均衡（硬约束）**，**其次是尽量让分区留在原消费者手里**，减少迁移开销 |
+| CooperativeStickyAssignor | **是** | 继承 Sticky 的粘性，并且协议升级为 Cooperative，**未迁移的分区运行时全程不中断** |
+
+举例：3 个消费者 C0、C1、C2 各持有若干分区，C1 离开：
+
+- **RoundRobin**：C0 和 C2 的分区也会被打乱重分。
+- **Sticky**：C0 和 C2 原有的分区**原样保留**，只把 C1 释放出来的分区均衡地分给他们。
+
+**必须区分两件事：「分配结果保留」和「运行时不中断」**
+
+- **Eager + Sticky**：重新分配的结果会保留原归属，但 Eager 协议要求**所有消费者先交出全部分区**，所以全组仍然会停一下，只是停完之后大部分分区又回到了原来的消费者手里。
+- **Cooperative + Sticky**：不需要移动的分区**根本没有被交出去**，对应的消费者全程不停。
+
+为什么重要：如果消费者持有**本地状态**（例如工单的上下文、本地缓存、状态机），Partition 被迁走意味着新持有者要重新加载、旧持有者要清理。**粘性策略就是为了减少这种无谓的迁移**。
+
+**默认值要注意**：Kafka 3.0 起，Java 客户端 `partition.assignment.strategy` 的默认值是 `[RangeAssignor, CooperativeStickyAssignor]`，**实际生效的仍然是 Range**（第一个所有成员都支持的策略）。要真正启用增量重平衡，需要把 `RangeAssignor` 从列表里去掉，通常分两次滚动重启完成。
+
+**Go 里怎么配：取决于用哪个客户端库。**
+
+**① `kafka-go`：只能在 Range / RoundRobin / RackAffinity 里选，没有 CooperativeSticky。**
+
+```go
+r := kafka.NewReader(kafka.ReaderConfig{
+	Brokers: []string{"localhost:9092"},
+	Topic:   "ticket",
+	GroupID: "ticket-consumer",
+	// 优先级列表：协调者会选出「组内所有成员都支持」的第一个策略
+	GroupBalancers: []kafka.GroupBalancer{
+		kafka.RoundRobinGroupBalancer{},
+		kafka.RangeGroupBalancer{},
+	},
+})
+```
+
+不配置时默认是 `[Range, RoundRobin]`，生效的是 Range。`kafka-go` 的所有策略都是 **Eager** 协议，换哪个都改变不了「重平衡时全组停摆」。
+
+**② `franz-go`：支持 CooperativeSticky 和静态成员资格。**
+
+```go
+cl, err := kgo.NewClient(
+	kgo.SeedBrokers("localhost:9092"),
+	kgo.ConsumerGroup("ticket-consumer"),
+	kgo.ConsumeTopics("ticket"),
+	kgo.Balancers(kgo.CooperativeStickyBalancer()), // 增量重平衡
+	kgo.InstanceID("ticket-consumer-1"),            // 静态成员资格，每个实例要唯一且重启后不变
+)
+```
+
+**③ 对照：Java 客户端**
+
+```properties
+partition.assignment.strategy=org.apache.kafka.clients.consumer.CooperativeStickyAssignor
+```
+
+> 无论哪个客户端，策略都是**客户端参数**，**同组所有消费者必须统一配置**；服务端不会强制。
+
+---
+
+### 五、重平衡协议：Eager vs Cooperative
+
+| 协议 | 过程 | 影响 |
+|------|------|------|
+| **Eager（经典）** | 重平衡开始时，**所有**消费者先交出全部已持有的分区，再由组内重新分配 | 重平衡期间**全组停止消费**（stop-the-world） |
+| **Cooperative（增量）** | 消费者**保留不受影响的分区**，只撤销需要移交的那部分；分两轮完成：第一轮通知哪些分区要撤销，第二轮把它们分给新的持有者 | 未被移动的分区**全程不中断** |
+
+对应关系：Range、RoundRobin、Sticky 都走 **Eager**；**只有 CooperativeStickyAssignor 走 Cooperative**。
+
+> 新版本说明：Kafka 4.0 起，新一代消费者组协议（KIP-848）正式可用，把分区分配和重平衡协调移到了服务端，不再依赖客户端的分配策略，并进一步消除了全组停摆。使用需要客户端和 Broker 版本都支持并显式启用，细节以官方文档为准。
+
+---
+
+### 六、新增一个消费者：即使它分不到分区，也会触发重平衡
+
+场景：Topic 有 3 个 Partition，3 个消费者各占 1 个；现在某个实例又多开了一个消费者线程（消费者总数变成 4）。
+
+#### 1. 一定会触发，而且代价取决于协议
+
+**协调者不会预判「这个新成员最终能不能分到分区」**，只要它发出了加入请求，成员列表就变了，必须完成一次完整的成员变更流程。
+
+| 协议 | 这次「多余的」重平衡的代价 |
+|------|------|
+| **Eager**（Range / RoundRobin / Sticky，`kafka-go` 全部） | **全组停摆**：所有消费者都要交出全部分区、重新加入、等待新方案下发后才能恢复。这个窗口内所有 Partition 暂停拉取，吞吐「归零 → 恢复」。重平衡结束后，多出来的只是一个空转的成员，所以这次停摆就是净损失 |
+| **Cooperative**（CooperativeSticky） | 已有消费者**继续消费**；新成员没有分区可接、也没有分区需要迁移时，不会撤销任何分区，基本没有停顿 |
+
+如果这个线程反复加入、退出（例如被不断拉起又崩溃），每次都会重复一次停摆，形成「**重平衡风暴**」。
+
+#### 2. 「新来的一定是闲置的那个」并不成立
+
+直觉是：已有的 3 个消费者占满了 3 个 Partition，新来的第 4 个自然没有分区。**但 Range 和 RoundRobin 每次都是对「当前全部成员」重新计算，并不保护原有的归属。** 谁闲置，取决于成员 ID 的排序，而成员 ID 由协调者生成、可以视为随机，**与谁先加入无关**。
+
+我用 `kafka-go` 的分配函数做了验证（3 个 Partition，原有成员 `b`、`c`、`d`，新成员 ID 不同）：
+
+| 场景 | 分配结果 |
+|------|------|
+| Range，原 3 成员 | b→[0]，c→[1]，d→[2] |
+| Range，新增 `z`（ID 排最后） | **b→[]**，c→[0]，d→[1]，z→[2] |
+| Range，新增 `a`（ID 排最前） | a→[]，b→[0]，c→[1]，d→[2] |
+| RoundRobin，新增 `a`（ID 排最前） | a→[0]，b→[1]，c→[2]，**d→[]** |
+
+可以看到：
+
+- 新增 `z` 之后，**原来持有分区的 `b` 反而变成了闲置的**，`c`、`d`、`z` 全部换了新分区，**几乎所有 Partition 都换了主人**。
+- 也就是说，**新线程完全可能「抢走」原消费者的 Partition**，而且这些 Partition 在新持有者那里会从 Group 已提交的 Offset 继续读（见第八节）。
+- 具体哪个成员闲置，不同客户端的 Range 实现不同（Java 的 RangeAssignor 是把余数给排序靠前的成员，闲置的是排最后的那个），但**都取决于排序，不取决于加入先后**。
+
+这正是 Sticky 要解决的问题：**只要新成员不需要分区，就不要动老成员的分区**（见第四节）。
+
+#### 3. 实践建议
+
+- **消费者总数（实例数 × 每实例线程数）不要超过 Partition 数**，多出来的线程不但没用，还会白白触发重平衡。
+- **运行时不要随意动态增减消费者线程**；需要调整并发度，应该调整 Partition 数和消费者数，并安排在低峰期。
+- **用 Cooperative + 静态成员资格**（见第五节）把这类变更的影响降到最低；用 `kafka-go` 时做不到这一点，只能靠控制变更的频率。
+
+---
+
+### 七、对 Go 客户端（`kafka-go`）的影响
+
+我核对了 `kafka-go` v0.4.51 与 `franz-go` v1.22.5 的源码（`franz-go` 一栏只核对了上述几项存在的 API，默认策略未核实），它们与 Java 客户端有明显差异：
+
+| 对比项 | Java 客户端 | `kafka-go` | `franz-go` |
+|------|------|------|------|
+| 可用的分配策略 | Range / RoundRobin / Sticky / CooperativeSticky | **Range、RoundRobin、RackAffinity** | 含 Sticky 与 CooperativeSticky |
+| 默认策略 | `[Range, CooperativeSticky]`（生效的是 Range） | `[Range, RoundRobin]`（生效的是 Range） | 以官方文档为准 |
+| Cooperative 增量重平衡 | 支持 | **不支持**，每次重平衡都是 Eager（全组停摆） | 支持，`kgo.CooperativeStickyBalancer()` |
+| 静态成员资格 | 支持（`group.instance.id`） | 未在 `ReaderConfig` 中提供 | 支持，`kgo.InstanceID(...)` |
+
+由此带来的实践结论：
+
+- 用 `kafka-go` 时，**每次扩缩容 / 发布都会触发全组短暂停止消费**，削峰场景下要考虑这段停顿对堆积的影响。
+- **减少不必要的重平衡**比选策略更重要：不要频繁重启消费者，滚动发布时分批进行；`SessionTimeout`、`HeartbeatInterval`、`RebalanceTimeout` 等参数在 `ReaderConfig` 中可调，默认值见源码注释。
+- 对增量重平衡有强需求时，评估换用支持 Cooperative 的客户端，如 `franz-go`（上面已给出配置）。`confluent-kafka-go` 基于 librdkafka（C 库，需要 CGO），是否支持以官方文档为准。
+
+---
+
+### 八、重平衡之后新消费者从哪里开始读：Offset 起点与重复消费
+
+**起点是该 Group 在这个 Partition 上的「已提交 Offset」**，既不是 Partition 的「队头」（最早的消息），也不是最新位置。只有这个 Group 还从来没有提交过 Offset 时，才会按 `auto.offset.reset`（Java）/ `StartOffset`（`kafka-go`）来决定。
+
+所以，**新消费者不会「抢走」旧消费者正在处理的那批消息**：它只是从上一次提交的位置接着读，具体会不会重复，取决于旧消费者在失去分区前**提交了多少**：
+
+| 情形 | 发生了什么 | 结果 |
+|------|------|------|
+| ① 旧消费者在失去分区前，把已处理完的 Offset 同步提交了 | 新消费者从该 Offset 继续 | 不重复、不遗漏（正常路径） |
+| ② 旧消费者处理了一批消息，但**还没提交**，分区就被收回了 | 新消费者从上一次提交的位置读 | 这批消息被**重复消费** |
+| ③ 旧消费者发起了**异步提交**，但还没生效，新消费者已经开始读 | 提交与生效之间有时间窗口 | 同样会**重复消费** |
+
+Eager 协议下，重平衡**不会等旧消费者处理完**，所以②③是常态；这就是 Kafka「**至少一次**」语义的来源。
+
+**Java 客户端**：在 `ConsumerRebalanceListener.onPartitionsRevoked` 回调里**同步提交**已处理完的 Offset，可以尽量避免②③。Eager 协议下所有分区都会触发该回调；Cooperative 协议下只对**被撤销的分区**触发。
+
+**`kafka-go`**：没有这个回调。`ReadMessage` 在默认配置（`CommitInterval` 为 0，即同步提交）下，**读到消息时就已经提交了**，所以风险的形态是反过来的：
+
+- 已经返回给你、但**还没处理完**的消息，Offset 已提交，新消费者**不会再读**，处理中断就等于丢了这条消息的处理；
+- 已经在内部缓冲里、**还没返回给你**的消息，没有提交，新消费者会重新读到。
+
+要做到「处理完再提交」，用 `FetchMessage` + `CommitMessages`（见《#6》）。
+
+**无论哪个客户端，结论都一样：消费逻辑要按幂等设计**（如《#7》的状态机校验、业务唯一键去重），不要假设每条消息只会被处理一次。
+
+---
+
+### 九、监控什么
+
+| 指标 | 关注点 |
+|------|------|
+| 重平衡次数 | 是否异常偏高（频繁重平衡会让整组间歇性停摆） |
+| 每个消费者持有的 Partition 数 | 是否接近均衡：3 个 Partition、3 个消费者应各 1 个；3 个 Partition、2 个消费者应为 2 和 1 |
+| 消费 Lag | 是否持续增长（说明消费速度跟不上） |
+
+可用 `kafka-consumer-groups.sh --describe --group <组名>` 查看每个 Partition 当前被谁消费（见《#5》第三节）。
+
+---
+
+### 十、一句话总结
+
+> **Partition 数是同组并行度的上限：消费者总数超过 Partition 数，多出来的只是热备；分区除不尽，稳定后也会出现「2 个 + 1 个」的倾斜。** 重平衡是 Partition 所有权的重新洗牌：分配策略决定怎么分（Range / RoundRobin 不保留原分配，Sticky 系列才倾向保留），重平衡协议决定分之前要不要全员停摆（只有 Cooperative 能做到不中断）。新增一个消费者，哪怕它分不到分区，也会触发一次重平衡，而且闲置的未必是新来的那个。接手分区的消费者从 Group 已提交的 Offset 继续读，没提交的会被重读，所以消费逻辑必须幂等。用 Go 的 `kafka-go` 时要清楚它只有 Eager 重平衡，每次扩缩容都会让全组短暂停摆。
 
 ---
 
@@ -20544,6 +21148,7 @@ Agent 区别于纯 LLM 的关键——**能调用外部工具真正"做事"**。
 
 ---
 
+
 ### 一、四种主流协作模式（根据业务复杂度选择）
 
 #### 模式一：路由委派（Orchestrator-Worker）—— 最常用、最稳定
@@ -20619,6 +21224,7 @@ flowchart TD
 
 ---
 
+
 ### 二、通信机制（Agent之间靠什么传数据）
 
 在代码层面，Agent协作不靠"说话"，而是靠**结构化数据传递**，主要有两种实现方式：
@@ -20665,6 +21271,7 @@ sequenceDiagram
 - **优势**：主Agent不阻塞等待，Worker可独立扩缩容，系统整体抗峰值能力强。
 
 ---
+
 
 ### 三、从Demo走向生产——三大工程痛点与解法
 
@@ -20801,6 +21408,7 @@ func ModifyUserState(userID string, modifyFn func() error) error {
 | **Eino** | Go | 生产级（字节跳动开源，社区活跃） | ⭐⭐⭐ | 对标 LangChain/LlamaIndex，设计贴合 Go 语言习惯，提供强大的图编排能力 |
 
 ---
+
 
 ### 二、重点框架详解
 
@@ -21121,6 +21729,7 @@ flowchart LR
 
 ---
 
+
 ### 二、RAG 全链路五阶段
 
 一个生产级的RAG系统，通常由以下五个阶段组成，每个阶段都有大量可优化的点：
@@ -21163,6 +21772,7 @@ flowchart TD
 
 ---
 
+
 ### 四、阶段二：文档切分（Splitting）—— 决定RAG质量的关键一步
 
 如果切得太粗：检索精度差，返回一段不相关的内容。
@@ -21200,6 +21810,7 @@ flowchart TD
 **最佳实践：** 先从小块（256~512）开始，观察检索效果再调整。对于技术文档，较大的块（512~1024）通常效果更好，因为代码示例、配置等需要完整上下文。
 
 ---
+
 
 ### 五、阶段三：向量化（Embedding）
 
@@ -21267,6 +21878,7 @@ flowchart LR
 > **生产环境推荐：** HNSW索引 + Milvus或Qdrant，兼顾速度和精度。
 
 ---
+
 
 ### 七、阶段五：检索与生成（Retrieval & Generation）
 
@@ -21393,6 +22005,7 @@ answer = llm.invoke(prompt)
 
 ---
 
+
 ### 八、RAG性能评估
 
 #### 8.1 三层评估体系
@@ -21429,6 +22042,7 @@ print(results)
 ```
 
 ---
+
 
 ### 九、高级RAG技术全景
 
@@ -21496,6 +22110,7 @@ flowchart TD
 
 ---
 
+
 ### 十一、实战部署建议（最小可行RAG系统）
 
 如果你要快速搭建一个生产可用的RAG系统，推荐以下技术栈：
@@ -21528,6 +22143,7 @@ flowchart LR
 在Agent设计中，"规划能力"（Planning）是让LLM从"只会回答"进化为"能拆解问题、分步执行、自我纠错"的核心。以下介绍当前主流的规划方法，按从简单到复杂的演进路线展开。
 
 ---
+
 
 ### 一、CoT 思维链——一切规划能力的基石
 
@@ -21574,6 +22190,7 @@ A口每小时进3吨，B口每小时进2吨，出水口每小时排4吨。
 **为什么CoT有效？** 复杂推理需要多步逻辑串联。直接跳到答案，模型容易在某个中间步骤出错。CoT强迫模型把每一步都"写出来"，相当于给自己做了自检，大幅降低了跳跃式推理的出错率。
 
 ---
+
 
 ### 二、ToT 思维树——从"一条路走到黑"变成"多路探索"
 
@@ -21624,6 +22241,7 @@ ToT：问题 → ┬ 推理1a → 推理2a → 答案
 
 ---
 
+
 ### 三、GoT 思维图——从"树"升级为"图"
 
 **Graph of Thoughts（GoT，思维图）** 由苏黎世联邦理工等机构在2023年提出。它的核心创新是：**不再局限于树结构，而是用有向图建模思考过程——允许多个想法合并（Combine）、一个想法改进自身（Refine）、多个想法聚合（Aggregate）**。
@@ -21663,6 +22281,7 @@ flowchart TD
 **典型应用场景：** 排序问题（合并多个局部排序结果）、长篇写作（多个段落想法聚合为完整文章）、方案评估（各维度独立分析后汇总）。
 
 ---
+
 
 ### 四、ReAct —— 让推理和行动交替进行
 
@@ -21712,6 +22331,7 @@ Final Answer: （最终答案，面向用户）
 **局限：** ReAct要求每步都输出Thought-Action-Observation，对简单任务来说过度冗长。而且如果模型在Thought阶段就方向错误，可能陷入无效循环。
 
 ---
+
 
 ### 五、其他重要规划方法
 
@@ -21894,6 +22514,7 @@ flowchart TD
 | **长期记忆** | 长期记忆 | 跨会话持久化的知识、用户偏好、经验 | 永久 | 理论上无限 | 需检索 |
 
 ---
+
 
 ### 二、短期记忆系统设计
 
@@ -22094,6 +22715,7 @@ func (m *StructuredWorkingMemory) ToPrompt() string {
 | 结构化工作记忆 | ⭐⭐⭐⭐ 较复杂 | ✅ 极好 | ✅ 关键信息保留 | 复杂多步任务 |
 
 ---
+
 
 ### 三、长期记忆系统设计
 
@@ -22417,6 +23039,7 @@ func (m *LongTermMemory) updateUserProfile(userID string, extracted *UserProfile
 
 ---
 
+
 ### 四、记忆更新策略
 
 记忆不是"存进去就完事了"，需要**持续更新**才能保持准确。
@@ -22445,6 +23068,7 @@ flowchart TD
 | **冲突检测** | 新信息与旧记忆矛盾时，不自动覆盖，而是向用户确认 | "您之前说偏好React，现在提到Vue项目，是否需要更新偏好？" |
 
 ---
+
 
 ### 五、可借助的外部工具与技术一览
 
@@ -22565,6 +23189,7 @@ flowchart LR
 
 ---
 
+
 ### 二、LLM是如何"学会"这个能力的？
 
 #### 2.1 训练层面：从指令微调到工具调用微调
@@ -22642,6 +23267,7 @@ sequenceDiagram
 | **③ 生成** | LLM | 接收结果、综合所有信息、生成自然语言回答 |
 
 ---
+
 
 ### 三、三种主流实现方式对比
 
@@ -22840,6 +23466,7 @@ func GenerateTrainingData(apiSchemas []APISchema) []TrainingSample {
 
 ---
 
+
 ### 四、进阶技巧：让工具调用更可靠
 
 #### 4.1 并行工具调用
@@ -22942,6 +23569,7 @@ for {
 
 ---
 
+
 ### 五、安全与可靠性保障
 
 ```mermaid
@@ -23016,6 +23644,7 @@ func (e *SecureToolExecutor) Execute(ctx context.Context, userID string, call *T
 | **超时控制** | 防止工具调用卡死 | context.WithTimeout |
 
 ---
+
 
 ### 六、进阶：多步工具调用与工具链编排
 
@@ -23144,6 +23773,7 @@ import "github.com/tmc/langchaingo/tools"
 
 ---
 
+
 ### 八、核心要点总结
 
 ```mermaid
@@ -23202,6 +23832,7 @@ flowchart LR
 
 ---
 
+
 ### 二、架构设计
 
 #### 2.1 整体架构
@@ -23251,6 +23882,7 @@ flowchart TD
 **关键设计决策：客户端与服务器 1:1 连接**——每个MCP Client只连接一个MCP Server，由Host负责管理多个Client的协作。这种设计保证了故障隔离和独立性。
 
 ---
+
 
 ### 三、五大核心原语
 
@@ -23454,6 +24086,7 @@ Roots 是 Client 向 Server 声明"我可以访问哪些文件目录"，Server�
 
 ---
 
+
 ### 四、协议生命周期
 
 ```mermaid
@@ -23494,6 +24127,7 @@ sequenceDiagram
 **关键设计决策——客户端应主动、慷慨地获取信息**：在 initialize 后立即调用 `tools/list`、`resources/list`、`prompts/list`，获取Server的完整能力清单，一次性注入到LLM的System Prompt中，而不是等到LLM提出需求后再查询。
 
 ---
+
 
 ### 五、传输机制
 
@@ -23541,6 +24175,7 @@ client := mcp.NewStreamableHTTPClient("https://mcp-server.example.com/mcp")
 ```
 
 ---
+
 
 ### 六、MCP vs Function Calling vs A2A
 
@@ -23631,6 +24266,7 @@ flowchart LR
 
 ---
 
+
 ### 九、核心要点总结
 
 ```mermaid
@@ -23695,6 +24331,7 @@ flowchart TD
 | **安全认证** | 内置认证机制，适合企业间协作 |
 
 ---
+
 
 ### 二、核心概念
 
@@ -23869,6 +24506,7 @@ Artifact是Task完成后生成的"作品"——可以是一段文本、一个文
 
 ---
 
+
 ### 三、A2A工作原理——一次完整的Agent间协作
 
 ```mermaid
@@ -23922,6 +24560,7 @@ sequenceDiagram
 | `GET` | `/tasks/{taskId}/artifacts/{artifactId}` | 下载产出物 |
 
 ---
+
 
 ### 五、A2A与MCP的关系
 
